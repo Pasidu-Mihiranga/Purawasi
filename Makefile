@@ -1,4 +1,4 @@
-.PHONY: help api worker voice web demo demo-voice lint test scrape ingest seed install install-voice
+.PHONY: help api worker voice web demo demo-voice lint test scrape ingest seed install install-voice migrate lock
 
 help:
 	@echo "Purawasi — make targets:"
@@ -49,3 +49,11 @@ lint:
 
 test:
 	pytest -q
+
+migrate:
+	alembic upgrade head
+
+# Regenerate the pinned requirements.txt from pyproject.toml (single source of
+# truth) so the two can't drift. Run after changing dependencies.
+lock:
+	uv pip compile pyproject.toml -o requirements.txt
