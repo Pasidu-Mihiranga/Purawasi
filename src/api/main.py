@@ -33,7 +33,11 @@ log = get_logger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    import os
+
     log.info(f"Starting Purawasi API v{__version__} (env={settings.app_env})")
+    # Fail fast in production if security secrets are unset/placeholder.
+    settings.enforce_production_security()
     try:
         from src.infrastructure.db.qdrant import get_qdrant
         from src.infrastructure.llm.embeddings import get_kb_embedder, get_memory_embedder
@@ -45,14 +49,18 @@ async def lifespan(app: FastAPI):
         log.info("Vector collections ready")
     except Exception as exc:  # pragma: no cover
         log.warning(f"Vector init skipped: {exc}")
-    try:
-        from src.services.ingest_service.seed import seed_cag, seed_domain, seed_kb
+    # Seeding/ingestion is heavy and, with multiple workers, each would run it and
+    # race. Run it once as a dedicated job (scripts.seed_services) in production and
+    # set SKIP_STARTUP_SEED=1; the in-process seed below is for single-process dev.
+    if os.getenv("SKIP_STARTUP_SEED") != "1":
+        try:
+            from src.services.ingest_service.seed import seed_cag, seed_domain, seed_kb
 
-        seed_kb()
-        seed_cag()
-        await seed_domain()
-    except Exception as exc:  # pragma: no cover
-        log.warning(f"Seeding skipped: {exc}")
+            seed_kb()
+            seed_cag()
+            await seed_domain()
+        except Exception as exc:  # pragma: no cover
+            log.warning(f"Seeding skipped: {exc}")
     if settings.demo_mode:
         try:
             import asyncio
@@ -88,9 +96,35 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-User-Id", "X-Request-Id"],
     )
+
+    # Per-IP rate limiting on the expensive, abusable endpoints (LLM + OCR), to
+    # blunt cost-DoS and request floods. Tunable via RATE_LIMIT_PER_MINUTE.
+    import os
+
+    from fastapi import Request
+    from fastapi.responses import JSONResponse
+
+    from src.infrastructure.security.ratelimit import RateLimiter
+
+    _per_min = int(os.getenv("RATE_LIMIT_PER_MINUTE", "60"))
+    _limiter = RateLimiter(max_events=_per_min, per_seconds=60)
+    _limited_prefixes = ("/chat", "/voice/ask", "/documents/upload")
+
+    @app.middleware("http")
+    async def _rate_limit_mw(request: Request, call_next):
+        if request.method == "POST" and request.url.path.startswith(_limited_prefixes):
+            ip = request.client.host if request.client else "unknown"
+            allowed, retry_after = _limiter.check(f"{request.url.path}:{ip}")
+            if not allowed:
+                return JSONResponse(
+                    {"detail": "Rate limit exceeded. Please slow down."},
+                    status_code=429,
+                    headers={"Retry-After": str(int(retry_after) + 1)},
+                )
+        return await call_next(request)
 
     @app.middleware("http")
     async def _telemetry_mw(request, call_next):
