@@ -46,7 +46,7 @@ def _rrf_fuse(*rankings, k: int = 60, weights=None):
     weights = weights or [1.0] * len(rankings)
     fused: dict = {}
     payloads: dict = {}
-    for ranking, w in zip(rankings, weights):
+    for ranking, w in zip(rankings, weights, strict=False):
         for rank, p in enumerate(ranking):
             fused[p.id] = fused.get(p.id, 0.0) + w * (1.0 / (k + rank + 1))
             payloads[p.id] = p.payload

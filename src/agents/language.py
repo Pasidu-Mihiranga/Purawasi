@@ -26,8 +26,7 @@ _SINGLISH_MARKERS = {
 }
 # Romanized Tamil (Tanglish) markers (Tamil-only romanized words).
 _TANGLISH_MARKERS = {
-    "epdi", "eppadi", "enna", "panna", "pannanum", "venum", "irukku", "irukku",
-    "kandupidi", "seyya", "vanakkam", "nandri", "ungal", "naan", "neenga", "pannuvathu",
+    "epdi", "eppadi", "enna", "panna", "pannanum", "venum", "irukku", "kandupidi", "seyya", "vanakkam", "nandri", "ungal", "naan", "neenga", "pannuvathu",
     "edukkanum", "kuduppanga", "evlo", "yaaru", "eppo",
 }
 

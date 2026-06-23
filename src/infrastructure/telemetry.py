@@ -210,7 +210,10 @@ def drift_summary(window: int = 50) -> dict[str, Any]:
         return {"recent_grounded_rate": None, "baseline_grounded_rate": None, "samples": 0}
     recent = rows[-window:]
     baseline = rows[:-window] or rows
-    rate = lambda rs: round(sum(1 for r in rs if r["grounded"]) / len(rs), 3) if rs else None
+
+    def rate(rs):
+        return round(sum(1 for r in rs if r["grounded"]) / len(rs), 3) if rs else None
+
     return {
         "recent_grounded_rate": rate(recent),
         "baseline_grounded_rate": rate(baseline),

@@ -36,13 +36,13 @@ class _InMemoryCollection:
     points: list[tuple[str, list[float], dict]] = field(default_factory=list)
 
     def upsert(self, vectors, payloads, ids):
-        for vid, vec, pl in zip(ids, vectors, payloads):
+        for vid, vec, pl in zip(ids, vectors, payloads, strict=False):
             self.points = [p for p in self.points if p[0] != vid]
             self.points.append((vid, vec, pl))
 
     def search(self, query: list[float], limit: int, flt: dict | None) -> list[ScoredPoint]:
         def cos(a, b):
-            dot = sum(x * y for x, y in zip(a, b))
+            dot = sum(x * y for x, y in zip(a, b, strict=False))
             na = sum(x * x for x in a) ** 0.5 or 1.0
             nb = sum(y * y for y in b) ** 0.5 or 1.0
             return dot / (na * nb)
@@ -95,11 +95,11 @@ class QdrantStore:
             log.info(f"Created Qdrant collection '{name}' (dim={dim})")
 
         # Ensure keyword payload indexes exist so service/district filters work.
-        for field in self._INDEXED_FIELDS:
+        for fld in self._INDEXED_FIELDS:
             try:
                 self._client.create_payload_index(
                     collection_name=name,
-                    field_name=field,
+                    field_name=fld,
                     field_schema=PayloadSchemaType.KEYWORD,
                 )
             except Exception:  # already exists / transient — safe to ignore
@@ -114,7 +114,7 @@ class QdrantStore:
 
         points = [
             PointStruct(id=i, vector=v, payload=p)
-            for i, v, p in zip(ids, vectors, payloads)
+            for i, v, p in zip(ids, vectors, payloads, strict=False)
         ]
         self._client.upsert(collection_name=name, points=points)
         return ids

@@ -103,7 +103,7 @@ def _encode_row(row: dict) -> tuple[list[str], list[str], dict]:
     for i, (k, v) in enumerate(row.items()):
         p = f"p{i}"
         cols.append(_ident(k))
-        if isinstance(v, (dict, list)):
+        if isinstance(v, dict | list):
             params[p] = json.dumps(v)
             placeholders.append(f"cast(:{p} as jsonb)")
         else:
@@ -262,7 +262,7 @@ class PostgresStore(InMemoryStore):
         if self._engine is None:
             return await super().update(table, row_id, patch)
         cols, placeholders, params = _encode_row(patch)
-        set_clause = ", ".join(f"{c} = {ph}" for c, ph in zip(cols, placeholders))
+        set_clause = ", ".join(f"{c} = {ph}" for c, ph in zip(cols, placeholders, strict=False))
         params["id"] = row_id
         sql = f"update {_ident(table)} set {set_clause} where id = :id returning *"
         try:

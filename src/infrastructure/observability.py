@@ -6,8 +6,9 @@ decorator so the codebase runs unchanged without tracing.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import wraps
-from typing import Any, Callable
+from typing import Any
 
 from src.infrastructure.config import settings
 from src.infrastructure.log import get_logger

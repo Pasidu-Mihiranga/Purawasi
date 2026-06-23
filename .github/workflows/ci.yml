@@ -17,16 +17,24 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v5
       - name: Install dependencies
+        # Install only the base requirements (no heavy/optional voice extras) plus
+        # the test tools. We call the venv binaries directly rather than `uv run`,
+        # which would re-sync the project from pyproject and try to build the
+        # optional [voice] extra (openai-whisper), failing the job.
         run: |
           uv venv
           uv pip install -r requirements.txt
           uv pip install ruff pytest pytest-asyncio
       - name: Ruff
-        run: uv run ruff check src scripts
+        run: |
+          source .venv/bin/activate
+          ruff check src scripts
       - name: Pytest
         # The suite is hermetic (tests/conftest.py forces the in-memory store and
         # clears external keys), so no secrets are needed in CI.
-        run: uv run pytest -q
+        run: |
+          source .venv/bin/activate
+          pytest -q
 
   frontend:
     name: Build (web UI)

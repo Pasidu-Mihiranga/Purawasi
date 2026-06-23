@@ -31,8 +31,8 @@ def encode(obj: Any, _depth: int = 0) -> str:
     if isinstance(obj, dict):
         scalars = []
         for k, v in obj.items():
-            if isinstance(v, (dict, list)):
-                if isinstance(v, list) and all(not isinstance(i, (dict, list)) for i in v):
+            if isinstance(v, dict | list):
+                if isinstance(v, list) and all(not isinstance(i, dict | list) for i in v):
                     lines.append(f"{k}[{len(v)}]: " + " | ".join(_scalar(i) for i in v))
                 else:
                     lines.append(f"{k}:")
@@ -44,9 +44,9 @@ def encode(obj: Any, _depth: int = 0) -> str:
             lines.insert(0, " ".join(scalars))
         return "\n".join(lines)
     if isinstance(obj, list):
-        for i, item in enumerate(obj):
-            if isinstance(item, (dict, list)):
-                lines.append(f"- ")
+        for item in obj:
+            if isinstance(item, dict | list):
+                lines.append("- ")
                 nested = encode(item, _depth + 1)
                 lines.extend("  " + ln for ln in nested.splitlines())
             else:
