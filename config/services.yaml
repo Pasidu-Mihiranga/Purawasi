@@ -1,0 +1,64 @@
+# Target services (plan §3). Used by the seeder + router scope.
+services:
+  - id: passport
+    name: Passport Application & Renewal
+    department: Department of Immigration & Emigration
+    sources:
+      - https://www.immigration.gov.lk/
+      - https://www.immigration.gov.lk/pages_e.php?id=14
+      - https://eservices.immigration.gov.lk/
+  - id: nic
+    name: National Identity Card (NIC)
+    department: Department for Registration of Persons
+    sources:
+      - https://drp.gov.lk/
+  - id: birth_certificate
+    name: Birth Certificate
+    department: Registrar General's Department
+    sources:
+      - https://www.rgd.gov.lk/
+      - https://www.rgd.gov.lk/web/index.php/en/
+  - id: marriage_certificate
+    name: Marriage Certificate
+    department: Registrar General's Department
+    sources:
+      - https://www.rgd.gov.lk/
+      - https://www.rgd.gov.lk/web/index.php/en/
+  - id: land_deed
+    name: Land Deed Transfer & Inherited Land Registration
+    department: Land Registry / Registrar General's Department
+    sources:
+      - https://www.rgd.gov.lk/
+      - https://www.rgd.gov.lk/web/index.php/en/
+  - id: vehicle_registration
+    name: Vehicle Registration & Revenue License
+    department: Department of Motor Traffic
+    sources:
+      - https://dmt.gov.lk/
+      - https://dmt.gov.lk/index.php?lang=en
+      - https://eservices.motortraffic.gov.lk/
+      - https://www.gov.lk/services/erl/
+  - id: business_registration
+    name: Business Registration
+    department: Registrar of Companies
+    sources:
+      - https://drc.gov.lk/
+      - https://www.drc.gov.lk/
+  - id: divisional_secretariat
+    name: Divisional Secretariat Services
+    department: Divisional Secretariats
+    sources:
+      - https://www.gov.lk/
+      - https://gic.gov.lk/
+  - id: welfare
+    name: Welfare Programs
+    department: Ministry of Social Services
+    sources:
+      - https://wbb.gov.lk/
+      - https://eservices.wbb.gov.lk/
+      - https://www.gov.lk/
+  - id: pensions
+    name: Pensions & Retirement Benefits
+    department: Department of Pensions
+    sources:
+      - https://www.pensions.gov.lk/

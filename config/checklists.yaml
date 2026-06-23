@@ -1,0 +1,92 @@
+# Base service checklists (plan §7). District-aware enrichments and community
+# additions are layered on top at runtime. Each item: label, description,
+# required, eligibility (optional), step (for journey simulation).
+checklists:
+  passport:
+    eligibility:
+      - Sri Lankan citizen
+      - Valid National Identity Card (or pending NIC for first-time minors)
+    items:
+      - label: National Identity Card (NIC)
+        description: Original plus a photocopy.
+        required: true
+      - label: Completed application (Form 'K')
+        description: Obtain from the department or download; fill in capital letters.
+        required: true
+      - label: Birth certificate
+        description: Original certified copy.
+        required: true
+      - label: Photographs
+        description: Recent colour photos meeting the official passport standard.
+        required: true
+      - label: Payment of fee
+        description: Normal or one-day service fee (confirm current gazetted amount).
+        required: true
+    journey:
+      - Gather documents
+      - Pay the fee at the bank/counter
+      - Submit application at a passport office
+      - Biometrics & verification
+      - Collect passport or receive by post
+
+  nic:
+    eligibility:
+      - Sri Lankan citizen aged 15 or above
+    items:
+      - label: Birth certificate
+        description: Original certified copy.
+        required: true
+      - label: Completed NIC application
+        description: Certified by Grama Niladhari and Divisional Secretariat.
+        required: true
+      - label: Photographs
+        description: Recent photos to the required standard.
+        required: true
+      - label: Supporting documents
+        description: For lost/amended NIC, a police report or proof of correction.
+        required: false
+    journey:
+      - Obtain certified application via Grama Niladhari
+      - Submit at Divisional Secretariat
+      - Processing at Department for Registration of Persons
+      - Collect NIC
+
+  birth_certificate:
+    eligibility:
+      - The birth was registered in Sri Lanka
+    items:
+      - label: Applicant identity document
+        description: NIC or passport of the person requesting the copy.
+        required: true
+      - label: Birth details
+        description: Full name, date and place of birth, parents' names.
+        required: true
+      - label: Payment of fee
+        description: Prescribed fee per certified copy.
+        required: true
+    journey:
+      - Provide birth details to the District Registrar / Divisional Secretariat
+      - Pay the fee
+      - Receive certified copy
+
+  vehicle_registration:
+    eligibility:
+      - Vehicle owner or authorised representative
+    items:
+      - label: Registration certificate (CR)
+        description: Original, for transfers/revenue licence.
+        required: true
+      - label: Valid insurance certificate
+        description: Required for the revenue licence.
+        required: true
+      - label: Identity document
+        description: NIC of the owner.
+        required: true
+      - label: Fitness certificate
+        description: For applicable vehicle categories.
+        required: false
+    journey:
+      - Renew insurance
+      - Obtain fitness certificate (if required)
+      - Apply for revenue licence (online or provincial office)
+      - Receive licence

@@ -1,0 +1,93 @@
+# Sri Lankan districts + sample offices (plan §8.2). Used by Office Routing.
+districts:
+  - Colombo
+  - Gampaha
+  - Kalutara
+  - Kandy
+  - Matale
+  - Nuwara Eliya
+  - Galle
+  - Matara
+  - Hambantota
+  - Jaffna
+  - Kilinochchi
+  - Mannar
+  - Vavuniya
+  - Mullaitivu
+  - Batticaloa
+  - Ampara
+  - Trincomalee
+  - Kurunegala
+  - Puttalam
+  - Anuradhapura
+  - Polonnaruwa
+  - Badulla
+  - Monaragala
+  - Ratnapura
+  - Kegalle
+
+offices:
+  - service: passport
+    district: Colombo
+    name: Department of Immigration & Emigration — Head Office
+    address: Suhurupaya, Sri Subhuthipura Road, Battaramulla
+  - service: passport
+    district: Kandy
+    name: Regional Passport Office — Kandy
+    address: Kandy
+  - service: nic
+    district: Colombo
+    name: Department for Registration of Persons — Head Office
+    address: No. 320, Dr. Danister de Silva Mawatha, Colombo 10
+  - service: birth_certificate
+    district: Colombo
+    name: District Registrar's Office — Colombo
+    address: Colombo District Secretariat
+  - service: passport
+    district: Galle
+    name: Regional Passport Office — Galle
+    address: No. 46, Wakwella Road, Galle
+  - service: passport
+    district: Matara
+    name: Regional Passport Office — Matara
+    address: Matara
+  - service: nic
+    district: Galle
+    name: Divisional Secretariat — Galle (NIC applications)
+    address: Galle District Secretariat
+  - service: birth_certificate
+    district: Galle
+    name: District Registrar's Office — Galle
+    address: Galle District Secretariat
+  - service: vehicle_registration
+    district: Galle
+    name: Department of Motor Traffic — Galle
+    address: Galle
+  - service: passport
+    district: Jaffna
+    name: Regional Passport Office — Jaffna
+    address: KKS Road, Jaffna
+  - service: passport
+    district: Kurunegala
+    name: Regional Passport Office — Kurunegala
+    address: Kurunegala
+  - service: passport
+    district: Batticaloa
+    name: Regional Passport Office — Batticaloa
+    address: Batticaloa
+  - service: nic
+    district: Jaffna
+    name: Divisional Secretariat — Jaffna (NIC applications)
+    address: Jaffna District Secretariat
+  - service: nic
+    district: Kurunegala
+    name: Divisional Secretariat — Kurunegala (NIC applications)
+    address: Kurunegala District Secretariat
+  - service: birth_certificate
+    district: Matara
+    name: District Registrar's Office — Matara
+    address: Matara District Secretariat
+  - service: vehicle_registration
+    district: Colombo
+    name: Department of Motor Traffic — Werahera
+    address: Werahera, Boralesgamuwa

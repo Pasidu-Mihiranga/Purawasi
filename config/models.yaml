@@ -1,0 +1,40 @@
+# LLM role → model mapping (plan §2, §5). Overridable via env.
+synthesis:
+  provider: gemini
+  model: gemini-2.5-flash
+  temperature: 0.3
+router:
+  provider: groq
+  model: llama-3.3-70b-versatile
+  temperature: 0.0
+guardrail:
+  provider: groq
+  model: llama-3.1-8b-instant
+  temperature: 0.0
+voice_fast:
+  provider: groq
+  model: llama-3.3-70b-versatile
+  temperature: 0.4
+failover:
+  provider: openrouter
+  model: meta-llama/llama-3.3-70b-instruct
+
+embeddings:
+  kb:
+    provider: gemini
+    model: models/text-embedding-004
+    dim: 768
+  memory:
+    provider: sentence-transformers
+    model: sentence-transformers/all-MiniLM-L6-v2
+    dim: 384
+
+# USD price per 1M tokens (input/output). Used by telemetry for cost monitoring
+# (plan-improvements W3/W8). Local/self-hosted models are free.
+pricing:
+  gemini-2.5-flash: { input: 0.30, output: 2.50 }
+  llama-3.3-70b-versatile: { input: 0.59, output: 0.79 }
+  llama-3.1-8b-instant: { input: 0.05, output: 0.08 }
+  meta-llama/llama-3.3-70b-instruct: { input: 0.12, output: 0.30 }
+  models/text-embedding-004: { input: 0.00, output: 0.00 }
+  sentence-transformers/all-MiniLM-L6-v2: { input: 0.00, output: 0.00 }

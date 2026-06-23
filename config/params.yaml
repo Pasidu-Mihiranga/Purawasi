@@ -1,0 +1,27 @@
+# Tunable parameters (plan §5, §7, §8, §15).
+retrieval:
+  kb_top_k: 6
+  memory_top_k: 4
+  cag_threshold: 0.92        # KNN-1 cosine score to count as a cache hit
+  min_score: 0.2
+
+chunking:
+  max_tokens: 512
+  overlap_tokens: 64
+  semantic_breakpoint_percentile: 90
+
+memory:
+  st_ring_size: 20
+  distill_after_turns: 6
+  fetch_timeout_ms: 150       # off-thread cap on voice path
+
+enrichment:
+  confirm_threshold: 3
+
+voice:
+  silence_threshold_ms: 600
+  min_endpointing_delay_ms: 200
+  latency_budget_ms: 2000
+
+session:
+  autotitle_after_turns: 4

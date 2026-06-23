@@ -1,0 +1,135 @@
+# Curated baseline government KB (plan §8). Committed so the product works
+# out-of-the-box; live scraping (scripts/scrape_gov_kb.py) augments/refreshes it.
+# Always framed as general guidance — the Response agent tells citizens to verify
+# current fees/procedures with the relevant department.
+
+entries:
+  - service: passport
+    title: Passport Application & Renewal — Overview
+    source_url: https://www.immigration.gov.lk/
+    text: |
+      Passport Application and Renewal (Department of Immigration & Emigration).
+      Required documents typically include: your National Identity Card (NIC),
+      a duly completed application (Form 'K'), your birth certificate, and recent
+      colour photographs that meet the specified standard. First-time applicants,
+      renewals, and dual citizens may have slightly different requirements.
+      Service types: one-day (express) service and normal service, which have
+      different fees and processing times. Applications can be made at the head
+      office in Battaramulla and at regional offices. Confirm the current gazetted
+      fee and photo specification before visiting, as these are revised periodically.
+
+  - service: nic
+    title: National Identity Card (NIC) — Overview
+    source_url: https://www.drp.gov.lk/
+    text: |
+      National Identity Card (Department for Registration of Persons).
+      To apply for a first-time NIC you generally submit your application through
+      your Grama Niladhari and Divisional Secretariat, together with your birth
+      certificate and the required photographs. The application is forwarded to
+      the Department for Registration of Persons, which issues the card. There is
+      a one-day service available at the department's offices for urgent cases.
+      For a lost or amended NIC you must provide supporting documents such as a
+      police report (for a lost card) or certified proof of the correction needed.
+
+  - service: birth_certificate
+    title: Birth Certificate — Overview
+    source_url: https://www.rgd.gov.lk/
+    text: |
+      Birth Certificate (Registrar General's Department).
+      Certified copies of a birth certificate are obtained from the District
+      Registrar or Additional District Registrar of the area where the birth was
+      registered, or via the Divisional Secretariat. You provide details such as
+      the full name, date of birth, and place of birth, and pay the prescribed
+      fee per copy. Late registration of a birth requires additional documentation
+      and an inquiry. English translations can be requested where available.
+
+  - service: marriage_certificate
+    title: Marriage Certificate — Overview
+    source_url: https://www.rgd.gov.lk/
+    text: |
+      Marriage Certificate (Registrar General's Department).
+      Certified copies are obtained from the registrar of the division where the
+      marriage was registered. To register a marriage, both parties give notice
+      to the registrar, provide identity documents and, where applicable, proof of
+      divorce or a death certificate of a former spouse. Fees apply per certified copy.
+
+  - service: vehicle_registration
+    title: Vehicle Registration & Revenue License — Overview
+    source_url: https://dmt.gov.lk/
+    text: |
+      Vehicle Registration and Revenue License (Department of Motor Traffic).
+      Registering a vehicle requires documents such as the customs declaration or
+      manufacturer/dealer invoice, proof of insurance, and identity documents.
+      The annual revenue license requires a valid insurance certificate and, for
+      certain vehicles, a fitness certificate; it can be obtained at provincial
+      offices and via authorised online services. Transfer of ownership requires
+      the registration certificate (CR) and a completed transfer form signed by
+      both parties.
+
+  - service: business_registration
+    title: Business Registration — Overview
+    source_url: https://www.drc.gov.lk/
+    text: |
+      Business Registration. A sole proprietorship or partnership is registered
+      with the relevant Provincial/Divisional authority, while companies are
+      incorporated with the Registrar of Companies (ROC). For a company you
+      reserve a name, submit the incorporation forms and articles of association,
+      and pay the prescribed fees. You provide identity documents of the directors
+      and a registered office address.
+
+  - service: land_deed
+    title: Land Deed Transfer & Inherited Land — Overview
+    source_url: https://www.rgd.gov.lk/
+    text: |
+      Land Deed Transfer and Inherited Land Registration. Deeds are prepared by a
+      Notary Public and registered at the relevant Land Registry. For a transfer
+      you need the existing deed, a survey plan, identity documents, and payment of
+      stamp duty and registration fees. For inherited land you typically need the
+      deceased owner's deed, the death certificate, and proof of heirship (such as
+      a last will or a court order), after which the property is transferred to the
+      heirs.
+
+  - service: welfare
+    title: Welfare Programs — Overview
+    source_url: https://www.gov.lk/
+    text: |
+      Welfare Programs. Government welfare assistance (such as the Aswesuma income
+      support programme) is administered through Divisional Secretariats and Grama
+      Niladhari divisions. Eligibility is assessed against published criteria, and
+      applications are submitted with identity documents and supporting evidence of
+      household circumstances. Beneficiary lists and appeal procedures are published
+      periodically.
+
+  - service: pensions
+    title: Pensions & Retirement Benefits — Overview
+    source_url: https://www.pensions.gov.lk/
+    text: |
+      Pensions (Department of Pensions). Public-sector retirees and eligible
+      dependents receive monthly pensions administered by the Department of Pensions.
+      Required documents typically include the retirement letter, NIC, bank account
+      details, and dependent certificates where applicable. Pension revisions and
+      commutation rules are published on the department portal. Contact the nearest
+      pension office or apply via the online services where available.
+
+  - service: general
+    title: Local vs head office — how to choose
+    source_url: https://www.gov.lk/
+    text: |
+      Most Sri Lankan government services can be started at a local office near you —
+      you do not always need to visit the head office in Colombo or Battaramulla.
+      Examples: passport applications at regional immigration offices; NIC through
+      your Divisional Secretariat; birth certificates from the District Registrar;
+      vehicle registration at provincial DMT offices; welfare through Divisional
+      Secretariats. Always confirm current fees and hours on the official department
+      website before visiting. Purawasi prioritizes the office in your selected district.
+
+  - service: general
+    title: Government e-Services Portal — Overview
+    source_url: https://www.gov.lk/government/eservices
+    text: |
+      Sri Lanka Government e-Services. The official portal at gov.lk lists
+      electronic services across ministries and departments including immigration,
+      motor traffic, welfare, revenue license, and document requests. Citizens can
+      search by ministry or service name. The Government Information Center (GIC)
+      at gic.gov.lk provides telephone and walk-in guidance. Always verify current
+      fees and processing times on the relevant department website before applying.

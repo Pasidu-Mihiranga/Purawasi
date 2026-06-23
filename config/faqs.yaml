@@ -1,0 +1,21 @@
+# Seed FAQ answers for the CAG cache (plan §8.1). Frequent passport/NIC/birth-cert
+# questions whose answers are stable enough to KNN-cache.
+faqs:
+  - service: passport
+    question: How much does a normal passport cost in Sri Lanka?
+    answer: >
+      A normal (one-day) passport service and standard service have different fees.
+      Confirm the current gazetted fee at the Department of Immigration & Emigration,
+      as fees are revised periodically.
+  - service: passport
+    question: What documents do I need to apply for a passport?
+    answer: >
+      Typically your National Identity Card, a completed application form (Form K),
+      a birth certificate, and recent photographs. Requirements can vary by applicant
+      type (first-time, renewal, dual citizen).
+  - service: nic
+    question: How do I apply for a new NIC?
+    answer: >
+      Submit the application through your Grama Niladhari and Divisional Secretariat
+      with your birth certificate and required photographs. The Department for
+      Registration of Persons issues the card.

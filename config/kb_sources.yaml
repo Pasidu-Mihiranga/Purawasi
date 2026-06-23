@@ -1,0 +1,43 @@
+# Additional authoritative government portal URLs for KB crawling.
+# These are crawled alongside per-service sources in config/services.yaml.
+# Run: python -m scripts.scrape_gov_kb --global
+
+global_sources:
+  - url: https://gic.gov.lk/
+    label: Government Information Center
+  - url: https://www.gov.lk/
+    label: Official Government Portal
+  - url: https://www.gov.lk/government/eservices
+    label: e-Services Directory
+  - url: https://documents.gov.lk/
+    label: Government Documents Portal
+  - url: https://www.immigration.gov.lk/
+    label: Department of Immigration & Emigration
+  - url: https://eservices.immigration.gov.lk/
+    label: Immigration e-Services
+  - url: https://drp.gov.lk/
+    label: Department for Registration of Persons
+  - url: https://www.rgd.gov.lk/
+    label: Registrar General's Department
+  - url: https://dmt.gov.lk/
+    label: Department of Motor Traffic
+  - url: https://eservices.motortraffic.gov.lk/
+    label: Motor Traffic e-Services
+  - url: https://drc.gov.lk/
+    label: Department of Registrar of Companies
+  - url: https://wbb.gov.lk/
+    label: Welfare Benefits Board
+  - url: https://eservices.wbb.gov.lk/
+    label: Welfare Benefits e-Services
+  - url: https://www.gov.lk/services/erl/
+    label: Electronic Revenue License
+  - url: https://www.pubad.gov.lk/
+    label: Ministry of Public Administration
+  - url: https://www.parliament.lk/
+    label: Parliament of Sri Lanka
+  - url: https://www.lawnet.gov.lk/
+    label: LawNet — Legal Information
+  - url: https://www.treasury.gov.lk/
+    label: Ministry of Finance / Treasury
+  - url: https://www.pensions.gov.lk/
+    label: Department of Pensions
