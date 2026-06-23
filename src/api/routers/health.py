@@ -12,6 +12,35 @@ from src.infrastructure.llm.provider import any_llm_available
 router = APIRouter(tags=["health"])
 
 
+@router.get("/health/ready")
+async def readiness():
+    """Readiness probe: actually checks downstream dependencies with short timeouts
+    so a load balancer can tell 'process up' from 'able to serve'. Returns 503 if a
+    required dependency (the relational store) is unreachable."""
+    import asyncio
+
+    checks: dict[str, bool] = {}
+
+    async def _check_db() -> bool:
+        try:
+            from src.infrastructure.db.store import get_store
+
+            await asyncio.wait_for(get_store().count("chat_sessions"), timeout=2.0)
+            return True
+        except Exception:
+            return False
+
+    checks["database"] = await _check_db()
+    checks["llm"] = any_llm_available()
+    checks["qdrant"] = settings.has_qdrant()
+
+    ready = checks["database"]  # the store is the only hard requirement
+    status_code = 200 if ready else 503
+    from fastapi.responses import JSONResponse
+
+    return JSONResponse({"ready": ready, "checks": checks}, status_code=status_code)
+
+
 @router.get("/health", response_model=HealthResponse)
 async def health() -> HealthResponse:
     return HealthResponse(
