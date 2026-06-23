@@ -1,0 +1,45 @@
+# Local development only (plan §15.1). Runs against remote Supabase + Qdrant
+# Cloud using .env secrets. No cloud deploy / CI-CD in current scope.
+
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    env_file: .env
+    ports:
+      - "8000:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: uvicorn src.api.main:app --host 0.0.0.0 --port 8000
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    env_file: .env
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: arq src.workers.main.WorkerSettings
+
+  voice:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    env_file: .env
+    depends_on:
+      - api
+    command: python -m src.voice.agent
+    profiles: ["voice"]
