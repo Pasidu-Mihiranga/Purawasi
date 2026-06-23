@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Purawasi",
+    "slug": "purawasi",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#E0E5EC"
+    },
+    "ios": { "supportsTablet": true },
+    "android": {
+      "adaptiveIcon": { "backgroundColor": "#E0E5EC" }
+    },
+    "extra": {
+      "apiBase": "http://localhost:8000"
+    }
+  }
+}
