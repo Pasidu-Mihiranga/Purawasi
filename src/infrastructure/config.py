@@ -27,8 +27,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
     # Seed realistic demo telemetry at startup so admin dashboards + the
-    # prediction chart render without live traffic (for demonstrations).
-    demo_mode: bool = True
+    # prediction chart render without live traffic. OFF by default so real
+    # deployments never show fabricated metrics; opt in with DEMO_MODE=true.
+    demo_mode: bool = False
 
     # ---- Gemini ----
     gemini_api_key: str | None = None
@@ -133,6 +134,35 @@ class Settings(BaseSettings):
 
     def has_mirofish(self) -> bool:
         return bool(self.mirofish_base_url)
+
+    # Placeholder/insecure default values that must never be used in production.
+    _INSECURE_DEFAULTS = {
+        "jwt_secret": {"", "change-me-to-a-long-random-string"},
+        "pii_salt": {"", "change-me"},
+    }
+
+    def insecure_secrets(self) -> list[str]:
+        """Names of security secrets still set to an empty/placeholder value."""
+        bad = []
+        for name, placeholders in self._INSECURE_DEFAULTS.items():
+            if (getattr(self, name) or "") in placeholders:
+                bad.append(name)
+        if not self.admin_password_hash:
+            bad.append("admin_password_hash")
+        if not self.encryption_key:
+            bad.append("encryption_key")
+        return bad
+
+    def enforce_production_security(self) -> None:
+        """Fail fast in production if any security secret is unset/placeholder."""
+        if not self.is_production:
+            return
+        bad = self.insecure_secrets()
+        if bad:
+            raise RuntimeError(
+                "Refusing to start in production with insecure/empty secrets: "
+                f"{', '.join(bad)}. Set strong values in the environment."
+            )
 
 
 @lru_cache
