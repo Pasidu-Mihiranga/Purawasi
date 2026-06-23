@@ -337,13 +337,15 @@ async def _record(state: GraphState, grounded: bool | None) -> None:
     try:
         from src.infrastructure import telemetry
 
-        # Approximate synthesis cost from char→token heuristic (~4 chars/token).
+        # Prefer real provider token usage; fall back to a char→token estimate
+        # (~4 chars/token) only when the provider didn't report usage.
         cost = 0.0
         if state.verdict == "proceed":
             from src.infrastructure.config import settings
 
-            pt = (len(state.context) + len(state.message)) // 4
-            ct = len(state.answer) // 4
+            usage = state.meta.get("usage") or {}
+            pt = usage.get("input_tokens") or (len(state.context) + len(state.message)) // 4
+            ct = usage.get("output_tokens") or (len(state.answer) // 4)
             cost = telemetry.record_llm_call(
                 provider="gemini", model=settings.gemini_chat_model,
                 prompt_tokens=pt, completion_tokens=ct,

@@ -38,6 +38,13 @@ async def lifespan(app: FastAPI):
     log.info(f"Starting Purawasi API v{__version__} (env={settings.app_env})")
     # Fail fast in production if security secrets are unset/placeholder.
     settings.enforce_production_security()
+    # Restore admin metrics from the store so dashboards survive a restart.
+    try:
+        from src.infrastructure import telemetry
+
+        await telemetry.hydrate_from_store()
+    except Exception as exc:  # pragma: no cover
+        log.debug(f"telemetry hydrate skipped: {exc}")
     try:
         from src.infrastructure.db.qdrant import get_qdrant
         from src.infrastructure.llm.embeddings import get_kb_embedder, get_memory_embedder

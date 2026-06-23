@@ -93,10 +93,18 @@ async def synthesize(state: GraphState) -> AsyncIterator[str]:
     try:
         from langchain_core.messages import HumanMessage
 
-        async for chunk in llm.astream([HumanMessage(content=prompt)]):
+        async for chunk in llm.astream([HumanMessage(content=prompt)], stream_usage=True):
             text = getattr(chunk, "content", "") or ""
             if text:
                 yield text
+            # Capture real provider token usage when present (last chunk usually
+            # carries it) so cost metrics aren't just a char/4 estimate.
+            usage = getattr(chunk, "usage_metadata", None)
+            if usage:
+                state.meta["usage"] = {
+                    "input_tokens": usage.get("input_tokens", 0),
+                    "output_tokens": usage.get("output_tokens", 0),
+                }
     except Exception as exc:
         log.warning(f"Synthesis streaming failed ({exc}); using fallback")
         async for tok in _fallback_stream(state, has_context):

@@ -71,6 +71,32 @@ def estimate_cost(model: str, prompt_tokens: int, completion_tokens: int) -> flo
     ) * p.get("output", 0.0)
 
 
+async def hydrate_from_store(limit: int = _RING_MAX) -> dict[str, int]:
+    """Backfill the in-memory rings from persisted rows at startup, so dashboards
+    aren't empty after a restart/redeploy.
+
+    NOTE: rings remain per-process; for consistent metrics across multiple workers,
+    point reads at a shared store (Redis) or a single aggregator. This hydrate step
+    fixes the "everything resets on restart" problem, not multi-worker fan-out.
+    """
+    loaded = {"turns": 0, "errors": 0}
+    try:
+        from src.infrastructure.db.store import get_store
+
+        store = get_store()
+        turns = await store.list("turn_metrics", order_by="ts", desc=True, limit=limit)
+        for row in reversed(turns):
+            _turns.append(dict(row))
+        loaded["turns"] = len(turns)
+        errors = await store.list("error_log", order_by="ts", desc=True, limit=limit)
+        for row in reversed(errors):
+            _errors.append(dict(row))
+        loaded["errors"] = len(errors)
+    except Exception as exc:  # pragma: no cover
+        log.debug(f"telemetry hydrate skipped: {exc}")
+    return loaded
+
+
 def record_llm_call(
     *, provider: str, model: str, prompt_tokens: int = 0, completion_tokens: int = 0
 ) -> float:
