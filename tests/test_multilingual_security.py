@@ -43,6 +43,6 @@ def test_guest_session_no_registration(client):
 def test_accessibility_voice_fallback_endpoint(client):
     # Full task completion via voice path must be reachable.
     r = client.post(
-        "/voice/ask?text=hello", json={"language": "en"}, headers={"X-User-Id": "guest-acc"}
+        "/voice/ask", json={"text": "hello", "language": "en"}, headers={"X-User-Id": "guest-acc"}
     )
     assert r.status_code == 200

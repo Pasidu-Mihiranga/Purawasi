@@ -1,9 +1,31 @@
-import json
+import os
 
-import pytest
-from fastapi.testclient import TestClient
+# Hermetic tests: force the in-memory store and disable demo seeding BEFORE any
+# `src` import caches `settings`. An empty env var overrides the developer `.env`,
+# so the suite never connects to the real database. (Env vars take precedence over
+# the .env file in pydantic-settings.)
+os.environ["DATABASE_URL"] = ""
+os.environ["DEMO_MODE"] = "false"
+os.environ["APP_ENV"] = "test"
+os.environ.setdefault("JWT_SECRET", "test-secret-not-for-production-use-only")
+os.environ.setdefault("PII_SALT", "test-salt")
 
-from src.api.main import app
+# Run tests against the deterministic heuristic/stub paths — never live external
+# services. This keeps the suite reproducible (CI has no keys), fast, and free of
+# API-quota usage and network flakiness.
+for _key in (
+    "GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "QDRANT_URL",
+    "QDRANT_API_KEY", "TAVILY_API_KEY", "DEEPGRAM_API_KEY", "LIVEKIT_URL",
+    "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "SUPABASE_URL", "SUPABASE_SERVICE_KEY",
+):
+    os.environ[_key] = ""
+
+import json  # noqa: E402
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from src.api.main import app  # noqa: E402
 
 
 @pytest.fixture(scope="session")
