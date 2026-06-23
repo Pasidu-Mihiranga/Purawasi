@@ -2,7 +2,7 @@
 
 import uuid
 
-from tests.conftest import stream_chat
+from tests.conftest import admin_auth_headers, stream_chat
 
 
 def test_enrichment_promotion_threshold(client):
@@ -10,15 +10,16 @@ def test_enrichment_promotion_threshold(client):
     body = {"service": "passport", "district": "Galle", "type": "document", "description": desc}
     for u in ["guest-a", "guest-b", "guest-c"]:
         client.post("/enrichment", json={**body, "reporter_user_id": u})
-    pending = client.get("/admin/enrichment", headers={"X-User-Role": "officer"}).json()
+    pending = client.get("/admin/enrichment", headers=admin_auth_headers()).json()
     assert all(p["description"] != desc for p in pending), "should auto-promote at threshold"
     cl = client.get("/services/passport/checklist?district=Galle").json()
     assert any(it["source"] == "community" for it in cl["items"])
 
 
 def test_enrichment_rbac(client):
-    r = client.get("/admin/enrichment", headers={"X-User-Role": "guest"})
-    assert r.status_code == 403
+    # No admin token → rejected. A spoofed role header must not grant access.
+    assert client.get("/admin/enrichment").status_code == 401
+    assert client.get("/admin/enrichment", headers={"X-User-Role": "officer"}).status_code == 401
 
 
 def test_memory_distill_and_rbac(client):

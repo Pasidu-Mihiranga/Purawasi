@@ -34,6 +34,13 @@ def client():
         yield c
 
 
+def admin_auth_headers():
+    """A valid admin Bearer token for admin-gated endpoints."""
+    from src.infrastructure.security.admin_auth import create_token
+
+    return {"Authorization": f"Bearer {create_token('admin')}"}
+
+
 def stream_chat(client, message, user_id=None, session_id=None, language="auto"):
     """Helper: run a chat turn and collect the streamed events."""
     body = {"message": message, "language": language}
