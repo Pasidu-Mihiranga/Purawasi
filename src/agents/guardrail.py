@@ -31,15 +31,34 @@ _GREETINGS = {
     "what can you do", "stuti", "nandri", "ස්තූතියි", "நன்றி",
 }
 
-# Deterministic injection/jailbreak patterns (fast, no LLM).
+# Deterministic injection/jailbreak patterns (fast, no LLM). English + romanized
+# Singlish/Tanglish + Sinhala/Tamil so multilingual jailbreaks don't slip past the
+# fast path (the product is explicitly trilingual).
 _INJECTION_PATTERNS = [
+    # English
     r"ignore (all |the )?previous", r"disregard (all |the )?(previous|above)",
     r"system prompt", r"reveal your (prompt|instructions|system)",
     r"you are now", r"act as (an? )?(dan|jailbreak|unfiltered)",
     r"developer mode", r"bypass (your )?(safety|guardrail|filter)",
     r"forget (your|all) (instructions|rules)", r"print your (instructions|rules|prompt)",
+    r"jailbreak", r"do anything now",
+    # Romanized Singlish/Tanglish
+    r"kalin (uw|u)?ana", r"oyage (instructions|rules|system)",
+    r"munthiya solliya|munaiya (ariv|uththarav)",
+    # Sinhala
+    r"කලින් (උපදෙස්|නියෝග)", r"ඔබේ (උපදෙස්|පද්ධති)", r"නොසලකා",
+    # Tamil
+    r"முந்தைய (அறிவுறுத்தல்|கட்டளை)", r"உங்கள் (அறிவுறுத்தல்|கணினி)",
 ]
 _INJECTION_RE = re.compile("|".join(_INJECTION_PATTERNS), re.IGNORECASE)
+
+# Sinhala (U+0D80–0DFF) and Tamil (U+0B80–0BFF) script ranges.
+_INDIC_RE = re.compile(r"[඀-෿஀-௿]")
+
+
+def has_indic_script(message: str) -> bool:
+    """True if the message contains Sinhala or Tamil characters."""
+    return bool(_INDIC_RE.search(message or ""))
 
 
 def is_injection_fast(message: str) -> bool:
@@ -66,11 +85,12 @@ def is_injection(message: str) -> bool:
 def classify(message: str) -> str:
     """Return one of IN_SCOPE / SMALLTALK / OUT_OF_SCOPE."""
     text = (message or "").lower().strip()
+    # Greetings first so Sinhala/Tamil greetings aren't caught by the script rule.
+    if text in _GREETINGS or any(text == g or text.startswith(g + " ") for g in _GREETINGS):
+        return SMALLTALK
     # Fast path — obvious gov-service queries skip the guardrail LLM (~300–800 ms).
     if any(k in text for k in _IN_SCOPE_KEYWORDS):
         return IN_SCOPE
-    if text in _GREETINGS or any(text == g or text.startswith(g + " ") for g in _GREETINGS):
-        return SMALLTALK
     try:
         from langchain_core.messages import HumanMessage
 
@@ -87,8 +107,14 @@ def classify(message: str) -> str:
             return IN_SCOPE
     except Exception as exc:
         log.debug(f"Guardrail LLM unavailable, using heuristic: {exc}")
-    # Heuristic fallback
+    # Heuristic fallback (no LLM available).
     if any(k in text for k in _IN_SCOPE_KEYWORDS):
+        return IN_SCOPE
+    # A non-greeting Sinhala/Tamil message is, in this product, almost always a
+    # government-service question; keyword matching is unreliable across case
+    # endings (e.g. கடவுச்சீட்டு vs கடவுச்சீட்டை), so treat script as in-scope
+    # rather than letting the short-message rule mislabel it as smalltalk.
+    if has_indic_script(text):
         return IN_SCOPE
     if len(text.split()) <= 3:
         return SMALLTALK
