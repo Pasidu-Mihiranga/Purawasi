@@ -1,0 +1,56 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Env / secrets
+.env
+.env.local
+*.local.env
+secrets/
+
+# Node / frontend
+node_modules/
+ui/dist/
+ui/.vite/
+*.tsbuildinfo
+mobile/.expo/
+*.log
+
+# Data / scratch
+data/raw/
+data/scraped/
+*.sqlite3
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Misc
+.cache/
+tmp/
+
+# Markdown — keep only README.md in the repo (plans, guides, CLAUDE.md stay local)
+*.md
+!README.md
+
+# Local-only assets / scratch
+ChatGPT Image Jun 21, 2026, 03_46_06 AM.png
+UI_references/
+errors/
