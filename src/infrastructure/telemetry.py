@@ -13,7 +13,6 @@ admin router does presentation.
 
 from __future__ import annotations
 
-import asyncio
 import time
 from collections import deque
 from functools import lru_cache
@@ -38,10 +37,10 @@ def _persist_bg(table: str, row: dict) -> None:
         except Exception as exc:  # pragma: no cover
             log.debug(f"{table} persist skipped: {exc}")
 
-    try:
-        asyncio.get_running_loop().create_task(_go())
-    except RuntimeError:  # no running loop (sync context) — skip persistence
-        pass
+    from src.infrastructure.tasks import spawn
+
+    # spawn retains a reference; returns None in a sync context (persistence skipped).
+    spawn(_go(), name=f"persist_{table}")
 
 _CONFIG = Path(__file__).resolve().parents[2] / "config" / "models.yaml"
 _RING_MAX = 2000

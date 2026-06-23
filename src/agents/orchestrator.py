@@ -314,7 +314,10 @@ async def run_chat_stream(state: GraphState) -> AsyncIterator[dict]:
 
     # Memory distillation + telemetry after the client receives the answer —
     # keeps time-to-first-token and time-to-done low without dropping accuracy.
-    asyncio.create_task(_post_turn(state, grounded))
+    # spawn (not create_task) retains a reference so the task isn't GC'd mid-flight.
+    from src.infrastructure.tasks import spawn
+
+    spawn(_post_turn(state, grounded), name="post_turn")
 
 
 async def _post_turn(state: GraphState, grounded: bool | None) -> None:

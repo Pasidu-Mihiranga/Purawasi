@@ -74,11 +74,10 @@ async def chat(req: ChatRequest):
         )
         count = await bump_turns(session_id)
         try:
-            import asyncio
-
+            from src.infrastructure.tasks import spawn
             from src.services.chat_service.titler import maybe_autotitle
 
-            asyncio.create_task(maybe_autotitle(session_id, count))
+            spawn(maybe_autotitle(session_id, count), name="autotitle")
         except Exception:
             pass
 
