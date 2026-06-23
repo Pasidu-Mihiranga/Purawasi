@@ -13,6 +13,9 @@ log = get_logger(__name__)
 # Tesseract language codes: English + Sinhala + Tamil.
 OCR_LANGS = "eng+sin+tam"
 
+# Cap PDF rendering so a maliciously large PDF can't exhaust memory/CPU.
+_MAX_PDF_PAGES = 20
+
 
 @dataclass
 class OcrResult:
@@ -48,7 +51,8 @@ def ocr_bytes(data: bytes, content_type: str = "") -> OcrResult:
         try:
             from pdf2image import convert_from_bytes
 
-            images = convert_from_bytes(data)
+            # Render at most _MAX_PDF_PAGES pages (DoS guard).
+            images = convert_from_bytes(data, last_page=_MAX_PDF_PAGES)
         except Exception as exc:
             log.warning(f"pdf2image unavailable: {exc}")
             return OcrResult(text="", pages=0, engine="unavailable")

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from src.api.deps import Identity, get_identity
 from src.services.document_service.form_guidance import guidance_for
 from src.services.document_service.processor import process_document
 
 router = APIRouter(prefix="/documents", tags=["documents"])
+
+_MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+_ALLOWED_TYPES = {"image/png", "image/jpeg", "image/jpg", "image/webp", "application/pdf"}
 
 
 @router.post("/upload")
@@ -18,10 +21,17 @@ async def upload(
     expected_pages: int | None = Form(default=None),
     identity: Identity = Depends(get_identity),
 ):
+    content_type = (file.content_type or "").lower()
+    if content_type not in _ALLOWED_TYPES:
+        raise HTTPException(415, f"Unsupported file type: {content_type or 'unknown'}.")
     data = await file.read()
+    if not data:
+        raise HTTPException(400, "Empty file upload.")
+    if len(data) > _MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "File too large (max 10 MB).")
     return await process_document(
         data,
-        content_type=file.content_type or "",
+        content_type=content_type,
         user_id=identity.user_id or "guest",
         service=service,
         expected_pages=expected_pages,

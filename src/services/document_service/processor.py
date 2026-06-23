@@ -4,6 +4,8 @@ the original↔masked mapping goes to the separate encrypted sensitive store."""
 
 from __future__ import annotations
 
+import asyncio
+
 from src.infrastructure.db.store import get_store, new_id, now_ts
 from src.infrastructure.security.crypto import encrypt
 from src.infrastructure.security.pii_mask import mask_pii
@@ -21,7 +23,9 @@ async def process_document(
     service: str | None = None,
     expected_pages: int | None = None,
 ) -> dict:
-    ocr = ocr_bytes(data, content_type)
+    # OCR (Tesseract/pdf2image) is CPU-bound and synchronous — run it off the
+    # event loop so a large upload can't stall the whole API worker.
+    ocr = await asyncio.to_thread(ocr_bytes, data, content_type)
     fields = extract_fields(ocr.text)
     pii = detected_pii_summary(ocr.text)
 
