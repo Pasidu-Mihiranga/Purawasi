@@ -4,7 +4,7 @@ W8 swaps this for JWT admin auth (``require_admin``)."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from src.infrastructure import telemetry
@@ -13,8 +13,12 @@ from src.infrastructure.security.admin_auth import (
     require_admin,
     verify_credentials,
 )
+from src.infrastructure.security.ratelimit import RateLimiter
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+# Throttle login to blunt online brute force: 5 attempts / 5 min per client IP.
+_login_limiter = RateLimiter(max_events=5, per_seconds=300)
 
 
 class LoginIn(BaseModel):
@@ -23,7 +27,14 @@ class LoginIn(BaseModel):
 
 
 @router.post("/login")
-async def login(body: LoginIn):
+async def login(body: LoginIn, request: Request):
+    client_ip = request.client.host if request.client else "unknown"
+    allowed, retry_after = _login_limiter.check(f"login:{client_ip}")
+    if not allowed:
+        raise HTTPException(
+            429, "Too many login attempts. Try again later.",
+            headers={"Retry-After": str(int(retry_after) + 1)},
+        )
     if not verify_credentials(body.username, body.password):
         raise HTTPException(401, "Invalid admin credentials.")
     return {"token": create_token(body.username), "username": body.username}

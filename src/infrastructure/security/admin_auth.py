@@ -12,22 +12,48 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import time
 
 from fastapi import Header, HTTPException
 
 from src.infrastructure.config import settings
 
+_PBKDF2_ROUNDS = 200_000
+
 
 def hash_password(password: str) -> str:
-    return hashlib.sha256(password.encode("utf-8")).hexdigest()
+    """Salted PBKDF2-HMAC-SHA256 hash: ``pbkdf2_sha256$rounds$salt$hash``.
+
+    Generate a value for ADMIN_PASSWORD_HASH with:
+        python -c "from src.infrastructure.security.admin_auth import hash_password; print(hash_password('YOUR_PW'))"
+    """
+    salt = os.urandom(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, _PBKDF2_ROUNDS)
+    return f"pbkdf2_sha256${_PBKDF2_ROUNDS}${salt.hex()}${dk.hex()}"
+
+
+def _verify_password(password: str, stored: str) -> bool:
+    """Verify against a PBKDF2 hash, or a legacy unsalted SHA-256 hex (back-compat)."""
+    if stored.startswith("pbkdf2_sha256$"):
+        try:
+            _, rounds, salt_hex, expected = stored.split("$", 3)
+            dk = hashlib.pbkdf2_hmac(
+                "sha256", password.encode("utf-8"), bytes.fromhex(salt_hex), int(rounds)
+            )
+            return hmac.compare_digest(dk.hex(), expected)
+        except Exception:
+            return False
+    # Legacy: unsalted SHA-256 hex (deprecated — rehash with hash_password()).
+    legacy = hashlib.sha256(password.encode("utf-8")).hexdigest()
+    return hmac.compare_digest(legacy, stored)
 
 
 def verify_credentials(username: str, password: str) -> bool:
     if not settings.admin_password_hash:
         return False
     user_ok = hmac.compare_digest(username or "", settings.admin_username or "")
-    pass_ok = hmac.compare_digest(hash_password(password or ""), settings.admin_password_hash)
+    pass_ok = _verify_password(password or "", settings.admin_password_hash)
     return user_ok and pass_ok
 
 
