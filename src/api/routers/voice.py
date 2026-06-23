@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response, StreamingResponse
 
 from src.api.deps import Identity, get_identity
-from src.api.schemas import VoiceTokenRequest, VoiceTokenResponse
+from src.api.schemas import VoiceAskRequest, VoiceTokenRequest, VoiceTokenResponse
 from src.api.sessions import bump_turns, ensure_session
 from src.infrastructure.config import settings
 from src.infrastructure.db.store import get_store, now_ts
@@ -66,9 +66,14 @@ async def voice_stt(
     lang = language if language in {"si", "ta", "en", "auto"} else "auto"
     hint = ui_language if ui_language in {"si", "ta", "en"} else "en"
     try:
+        import asyncio
+
         from src.voice.stt import transcribe
 
-        text = transcribe(data, lang, audio.content_type or "audio/webm", ui_hint=hint)
+        # STT does blocking network/inference I/O — keep it off the event loop.
+        text = await asyncio.to_thread(
+            transcribe, data, lang, audio.content_type or "audio/webm", hint
+        )
     except Exception as exc:  # pragma: no cover
         log.warning(f"STT failed: {exc}")
         raise HTTPException(503, f"Speech recognition failed: {exc}") from exc
@@ -87,9 +92,11 @@ async def voice_tts(
     exist even when the browser lacks a si-LK / ta-LK speech-synthesis voice."""
     lang = language if language in {"si", "ta", "en"} else "en"
     try:
-        from src.voice.tts import synthesize
+        from src.voice.tts import synthesize_async
 
-        audio = synthesize(text, lang)
+        # Async-native synthesis — calling the sync wrapper here would raise
+        # because we're already inside the event loop (root cause of the old 503s).
+        audio = await synthesize_async(text, lang)
     except Exception as exc:  # pragma: no cover
         log.warning(f"TTS failed: {exc}")
         audio = b""
@@ -99,7 +106,7 @@ async def voice_tts(
 
 
 @router.post("/ask")
-async def voice_ask(req: VoiceTokenRequest, text: str, identity: Identity = Depends(get_identity)):
+async def voice_ask(req: VoiceAskRequest, identity: Identity = Depends(get_identity)):
     """Streamed fast-path answer for browser voice without LiveKit.
 
     Uses the voice fast path (``achat_stream_fast``) — a single streaming LLM call
@@ -107,6 +114,7 @@ async def voice_ask(req: VoiceTokenRequest, text: str, identity: Identity = Depe
     ``/chat`` graph, for a sub-2s latency budget. The turn is persisted into the
     caller's active session so voice history is retained like text chat.
     """
+    text = req.text
     user_id, session_id = await ensure_session(
         identity.user_id or req.user_id, req.session_id, kind="text"
     )

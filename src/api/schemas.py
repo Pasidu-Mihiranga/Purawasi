@@ -78,6 +78,10 @@ class VoiceTokenRequest(BaseModel):
     session_id: str | None = None
 
 
+class VoiceAskRequest(VoiceTokenRequest):
+    text: str
+
+
 class VoiceTokenResponse(BaseModel):
     token: str
     url: str

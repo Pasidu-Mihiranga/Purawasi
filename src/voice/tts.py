@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 
 from src.infrastructure.log import get_logger
 from src.voice.config import VOICE_CONFIG
@@ -41,7 +41,36 @@ def _clean_for_tts(text: str) -> str:
     return t
 
 
+async def synthesize_async(text: str, language: str = "en") -> bytes:
+    """Async-native synthesis — the primary API for async callers (e.g. FastAPI).
+
+    Must be used from request handlers; never call the sync ``synthesize`` wrapper
+    from inside a running event loop (it would raise and silently return no audio).
+    """
+    cleaned = _clean_for_tts(text)
+    if not cleaned:
+        return b""
+    try:
+        return await _synthesize_async(cleaned, language)
+    except Exception as exc:  # pragma: no cover
+        log.warning(f"Edge TTS failed ({exc})")
+        return b""
+
+
 def synthesize(text: str, language: str = "en") -> bytes:
+    """Sync wrapper for non-async callers only.
+
+    Raises ``RuntimeError`` if invoked from within a running event loop — call
+    ``synthesize_async`` there instead.
+    """
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        pass  # no running loop — safe to spin one up
+    else:
+        raise RuntimeError(
+            "tts.synthesize() called from a running event loop; await synthesize_async() instead."
+        )
     cleaned = _clean_for_tts(text)
     if not cleaned:
         return b""
@@ -66,8 +95,18 @@ async def _synthesize_async(text: str, language: str) -> bytes:
     return b"".join(chunks)
 
 
-def stream_synthesize(text_chunks: Iterator[str], language: str = "en") -> Iterator[bytes]:
-    for chunk in text_chunks:
-        cleaned = _clean_for_tts(chunk)
-        if cleaned:
-            yield synthesize(cleaned, language)
+async def stream_synthesize_async(
+    text_chunks: AsyncIterator[str] | Iterator[str], language: str = "en"
+) -> AsyncIterator[bytes]:
+    """Synthesize a stream of text chunks within a single event loop (no per-chunk
+    loop spin-up). Accepts a sync or async iterator of text."""
+    if hasattr(text_chunks, "__aiter__"):
+        async for chunk in text_chunks:  # type: ignore[union-attr]
+            audio = await synthesize_async(chunk, language)
+            if audio:
+                yield audio
+    else:
+        for chunk in text_chunks:  # type: ignore[union-attr]
+            audio = await synthesize_async(chunk, language)
+            if audio:
+                yield audio

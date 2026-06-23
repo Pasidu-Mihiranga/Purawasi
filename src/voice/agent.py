@@ -10,8 +10,6 @@ Run: ``python -m src.voice.agent``
 
 from __future__ import annotations
 
-import asyncio
-
 from src.infrastructure.config import settings
 from src.infrastructure.log import get_logger
 from src.voice.pipeline import warm_start
@@ -35,18 +33,15 @@ def _require_voice_config() -> bool:
     return True
 
 
-async def _amain() -> None:
+def main() -> None:
+    # NOTE: ``cli.run_app`` owns its own event loop, so it must be called from a
+    # synchronous context — never from inside ``asyncio.run`` (that raised
+    # "event loop is already running" and the worker never started).
     if not _require_voice_config():
         return
-    await warm_start()
     try:
-        from livekit.agents import (  # type: ignore
-            AutoSubscribe,
-            JobContext,
-            WorkerOptions,
-            cli,
-        )
-        from livekit.agents.voice import AgentSession  # noqa: F401
+        from livekit.agents import AutoSubscribe, JobContext, WorkerOptions, cli
+        from livekit.agents.voice import Agent, AgentSession
     except Exception as exc:  # pragma: no cover
         log.error(
             f"livekit-agents not installed ({exc}). Install voice extras: "
@@ -54,17 +49,18 @@ async def _amain() -> None:
         )
         return
 
-    async def entrypoint(ctx: "JobContext") -> None:  # type: ignore
+    async def entrypoint(ctx: JobContext) -> None:  # type: ignore
         await ctx.connect(auto_subscribe=AutoSubscribe.AUDIO_ONLY)
         log.info(f"Voice worker connected to room {ctx.room.name}")
-        # The detailed AgentSession wiring (VAD → STT → adapter → TTS) is set up
-        # here; see src/voice/adapter.achat_stream_fast for the LLM fast path.
+        await warm_start()
+
+        from src.voice.livekit_pipeline import build_session
+
+        # VAD → STT (si/ta/en) → fast-path LLM (adapter) → edge-tts, with barge-in.
+        session: AgentSession = build_session(AgentSession, Agent)
+        await session.start(room=ctx.room)
 
     cli.run_app(WorkerOptions(entrypoint_fnc=entrypoint))
-
-
-def main() -> None:
-    asyncio.run(_amain())
 
 
 if __name__ == "__main__":
