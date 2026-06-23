@@ -53,7 +53,11 @@ async def achat_stream_fast(
 
     if context:
         prompt = SYNTHESIS_PROMPT.format(
-            language=language, context=context, memory=mem_text, message=text
+            language=language,
+            context=context,
+            memory=mem_text,
+            message=text,
+            district="not specified",
         )
     else:
         prompt = NO_CONTEXT_PROMPT.format(language=language, message=text)
