@@ -42,7 +42,9 @@ export function FeedbackPopup({
         headers: {
           "Content-Type": "application/json",
           "X-User-Id": localStorage.getItem("purawasi_user_id") ?? "",
-          "X-User-Role": localStorage.getItem("purawasi_role") ?? "guest",
+          ...(localStorage.getItem("purawasi_token")
+            ? { Authorization: `Bearer ${localStorage.getItem("purawasi_token")}` }
+            : {}),
         },
         body: JSON.stringify({ reminder_id: request.reminder_id }),
       });

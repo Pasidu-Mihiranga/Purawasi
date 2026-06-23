@@ -2,8 +2,21 @@ const BASE = import.meta.env.VITE_API_BASE ?? "/api";
 
 function headers(): HeadersInit {
   const uid = localStorage.getItem("purawasi_user_id");
-  const role = localStorage.getItem("purawasi_role") ?? "guest";
-  return { "Content-Type": "application/json", ...(uid ? { "X-User-Id": uid } : {}), "X-User-Role": role };
+  const token = localStorage.getItem("purawasi_token");
+  return {
+    "Content-Type": "application/json",
+    ...(uid ? { "X-User-Id": uid } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+// Admin-only analytics reads are gated by the admin token (not a header role).
+function adminHeaders(): HeadersInit {
+  const token = localStorage.getItem("purawasi_admin_token");
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
 }
 
 export interface Bottlenecks {
@@ -25,13 +38,13 @@ export interface FeedbackInsights {
 }
 
 export async function getBottlenecks(): Promise<Bottlenecks | null> {
-  const res = await fetch(`${BASE}/admin/analytics/bottlenecks`, { headers: headers() });
+  const res = await fetch(`${BASE}/admin/analytics/bottlenecks`, { headers: adminHeaders() });
   if (!res.ok) return null;
   return res.json();
 }
 
 export async function getFeedbackInsights(): Promise<FeedbackInsights | null> {
-  const res = await fetch(`${BASE}/admin/analytics/feedback`, { headers: headers() });
+  const res = await fetch(`${BASE}/admin/analytics/feedback`, { headers: adminHeaders() });
   if (!res.ok) return null;
   return res.json();
 }
@@ -86,7 +99,7 @@ export interface ServiceQuality {
 }
 
 export async function getServiceQuality(): Promise<ServiceQuality | null> {
-  const res = await fetch(`${BASE}/admin/analytics/service-quality`, { headers: headers() });
+  const res = await fetch(`${BASE}/admin/analytics/service-quality`, { headers: adminHeaders() });
   if (!res.ok) return null;
   return res.json();
 }

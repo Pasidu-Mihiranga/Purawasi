@@ -2,8 +2,11 @@ const BASE = import.meta.env.VITE_API_BASE ?? "/api";
 
 function headers(): HeadersInit {
   const uid = localStorage.getItem("purawasi_user_id");
-  const role = localStorage.getItem("purawasi_role") ?? "guest";
-  return { ...(uid ? { "X-User-Id": uid } : {}), "X-User-Role": role };
+  const token = localStorage.getItem("purawasi_token");
+  return {
+    ...(uid ? { "X-User-Id": uid } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
 }
 
 export interface Notification {

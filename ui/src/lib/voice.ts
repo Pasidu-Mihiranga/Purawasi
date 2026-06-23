@@ -2,11 +2,21 @@ const BASE = import.meta.env.VITE_API_BASE ?? "/api";
 
 function headers(): HeadersInit {
   const uid = localStorage.getItem("purawasi_user_id");
-  const role = localStorage.getItem("purawasi_role") ?? "guest";
+  const token = localStorage.getItem("purawasi_token");
   return {
     "Content-Type": "application/json",
     ...(uid ? { "X-User-Id": uid } : {}),
-    "X-User-Role": role,
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+// Identity-only headers (no Content-Type) for multipart/FormData requests.
+function authHeaders(): HeadersInit {
+  const uid = localStorage.getItem("purawasi_user_id");
+  const token = localStorage.getItem("purawasi_token");
+  return {
+    ...(uid ? { "X-User-Id": uid } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 }
 
@@ -124,7 +134,7 @@ export function speak(text: string, language: string): Promise<void> {
       form.append("language", language);
       fetch(`${BASE}/voice/tts`, {
         method: "POST",
-        headers: { "X-User-Id": localStorage.getItem("purawasi_user_id") ?? "" },
+        headers: authHeaders(),
         body: form,
       })
         .then(async (res) => {
@@ -359,7 +369,7 @@ export async function recordUntilSilence(
       form.append("ui_language", sttUiHint(language));
       const res = await fetch(`${BASE}/voice/stt`, {
         method: "POST",
-        headers: { "X-User-Id": localStorage.getItem("purawasi_user_id") ?? "" },
+        headers: authHeaders(),
         body: form,
       });
       if (!res.ok) {

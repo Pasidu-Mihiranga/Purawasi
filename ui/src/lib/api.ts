@@ -6,15 +6,19 @@ export interface Identity {
   user_id: string;
   session_id: string;
   role: string;
+  token?: string;
 }
 
 function headers(extra?: Record<string, string>): HeadersInit {
   const uid = localStorage.getItem("purawasi_user_id");
-  const role = localStorage.getItem("purawasi_role") ?? "guest";
+  const token = localStorage.getItem("purawasi_token");
+  // Identity/role come from the signed session token (Bearer). X-User-Id is sent
+  // only as an unauthenticated continuity hint; the server never derives a role
+  // from a header.
   return {
     "Content-Type": "application/json",
     ...(uid ? { "X-User-Id": uid } : {}),
-    "X-User-Role": role,
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...extra,
   };
 }
@@ -23,6 +27,7 @@ export async function createGuest(): Promise<Identity> {
   const res = await fetch(`${BASE}/citizens/guest`, { method: "POST", headers: headers() });
   const data = await res.json();
   localStorage.setItem("purawasi_user_id", data.user_id);
+  if (data.token) localStorage.setItem("purawasi_token", data.token);
   if (data.session_id) localStorage.setItem("purawasi_session_id", data.session_id);
   else localStorage.removeItem("purawasi_session_id");
   localStorage.setItem("purawasi_role", data.role);
@@ -172,11 +177,12 @@ export async function uploadDocument(file: File, service?: string) {
   fd.append("file", file);
   if (service) fd.append("service", service);
   const uid = localStorage.getItem("purawasi_user_id");
+  const token = localStorage.getItem("purawasi_token");
   const res = await fetch(`${BASE}/documents/upload`, {
     method: "POST",
     headers: {
       ...(uid ? { "X-User-Id": uid } : {}),
-      "X-User-Role": localStorage.getItem("purawasi_role") ?? "guest",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: fd,
   });

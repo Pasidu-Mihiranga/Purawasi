@@ -2,8 +2,21 @@ const BASE = import.meta.env.VITE_API_BASE ?? "/api";
 
 function headers(): HeadersInit {
   const uid = localStorage.getItem("purawasi_user_id");
-  const role = localStorage.getItem("purawasi_role") ?? "guest";
-  return { "Content-Type": "application/json", ...(uid ? { "X-User-Id": uid } : {}), "X-User-Role": role };
+  const token = localStorage.getItem("purawasi_token");
+  return {
+    "Content-Type": "application/json",
+    ...(uid ? { "X-User-Id": uid } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+// Admin-only enrichment review is gated by the admin token (not a header role).
+function adminHeaders(): HeadersInit {
+  const token = localStorage.getItem("purawasi_admin_token");
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
 }
 
 export interface ChecklistItem {
@@ -94,15 +107,15 @@ export interface EnrichmentItem {
 }
 
 export async function getEnrichmentQueue(): Promise<EnrichmentItem[]> {
-  const res = await fetch(`${BASE}/admin/enrichment`, { headers: headers() });
+  const res = await fetch(`${BASE}/admin/enrichment`, { headers: adminHeaders() });
   if (!res.ok) return [];
   return res.json();
 }
 
 export async function promoteEnrichment(id: string) {
-  return fetch(`${BASE}/admin/enrichment/${id}/promote`, { method: "POST", headers: headers() });
+  return fetch(`${BASE}/admin/enrichment/${id}/promote`, { method: "POST", headers: adminHeaders() });
 }
 
 export async function rejectEnrichment(id: string) {
-  return fetch(`${BASE}/admin/enrichment/${id}/reject`, { method: "POST", headers: headers() });
+  return fetch(`${BASE}/admin/enrichment/${id}/reject`, { method: "POST", headers: adminHeaders() });
 }
