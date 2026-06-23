@@ -40,6 +40,7 @@ class GuestSessionResponse(BaseModel):
     user_id: str
     session_id: str | None = None
     role: str = "guest"
+    token: str = ""  # signed session token — send back as `Authorization: Bearer`
 
 
 class ChecklistItem(BaseModel):

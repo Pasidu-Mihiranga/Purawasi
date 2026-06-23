@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
 from src.agents.orchestrator import run_chat_stream
 from src.agents.state import GraphState
+from src.api.deps import Identity, get_identity
 from src.api.schemas import ChatRequest
 from src.api.sessions import bump_turns, ensure_session
 from src.infrastructure.db.store import get_store, now_ts
 from src.infrastructure.log import get_logger
+from src.infrastructure.security.rbac import Role
 
 router = APIRouter(tags=["chat"])
 log = get_logger(__name__)
@@ -25,8 +27,11 @@ def _sse(data: dict) -> str:
 
 
 @router.post("/chat")
-async def chat(req: ChatRequest):
-    user_id, session_id = await ensure_session(req.user_id, req.session_id, kind="text")
+async def chat(req: ChatRequest, identity: Identity = Depends(get_identity)):
+    # Bind the turn to the authenticated user when a token is present; fall back to
+    # the body user_id only for unauthenticated guests (continuity).
+    caller = identity.user_id if identity.authenticated else (req.user_id or identity.user_id)
+    user_id, session_id = await ensure_session(caller, req.session_id, kind="text")
     store = get_store()
     await store.insert(
         TURNS_TABLE,
@@ -95,8 +100,16 @@ async def reset(req: ChatRequest):
 
 
 @router.get("/sessions/{session_id}/turns")
-async def get_turns(session_id: str):
+async def get_turns(session_id: str, identity: Identity = Depends(get_identity)):
     store = get_store()
+    # Ownership check: a caller may only read a session they own (officers/admins
+    # may read any). Prevents enumerating other citizens' conversations (IDOR).
+    session = await store.get("chat_sessions", session_id)
+    if session is None:
+        raise HTTPException(404, "Session not found.")
+    is_staff = identity.role in (Role.OFFICER, Role.ADMIN)
+    if not is_staff and session.get("user_id") != identity.user_id:
+        raise HTTPException(403, "You do not have access to this session.")
     rows = await store.list(TURNS_TABLE, where={"session_id": session_id},
                             order_by="created_at", desc=False)
     return [

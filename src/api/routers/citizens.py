@@ -13,10 +13,18 @@ router = APIRouter(prefix="/citizens", tags=["citizens"])
 
 @router.post("/guest", response_model=GuestSessionResponse)
 async def create_guest() -> GuestSessionResponse:
-    """Bootstrap a guest user only — no empty session row until the first message."""
-    from src.api.sessions import new_guest_id
+    """Bootstrap a guest user only — no empty session row until the first message.
 
-    return GuestSessionResponse(user_id=new_guest_id(), session_id=None, role="guest")
+    Returns a signed session token bound to the new user_id; the client sends it
+    back as ``Authorization: Bearer`` so the server can trust the identity.
+    """
+    from src.api.sessions import new_guest_id
+    from src.infrastructure.security.session_auth import mint_token
+
+    uid = new_guest_id()
+    return GuestSessionResponse(
+        user_id=uid, session_id=None, role="guest", token=mint_token(uid, "guest")
+    )
 
 
 @router.get("/sessions", response_model=list[SessionInfo])

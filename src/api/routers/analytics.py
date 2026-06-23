@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from src.api.deps import Identity, get_identity
-from src.infrastructure.security.rbac import can_view_analytics
+from src.infrastructure.security.admin_auth import require_admin
 from src.services.analytics_service.aggregator import (
     bottlenecks,
     feedback_insights,
@@ -46,21 +46,15 @@ async def post_feedback(fb: FeedbackIn, identity: Identity = Depends(get_identit
 
 
 @router.get("/admin/analytics/bottlenecks")
-async def get_bottlenecks(identity: Identity = Depends(get_identity)):
-    if not can_view_analytics(identity.role):
-        raise HTTPException(403, "Officer/admin role required.")
+async def get_bottlenecks(_admin: dict = Depends(require_admin)):
     return await bottlenecks()
 
 
 @router.get("/admin/analytics/feedback")
-async def get_feedback(identity: Identity = Depends(get_identity)):
-    if not can_view_analytics(identity.role):
-        raise HTTPException(403, "Officer/admin role required.")
+async def get_feedback(_admin: dict = Depends(require_admin)):
     return await feedback_insights()
 
 
 @router.get("/admin/analytics/service-quality")
-async def get_service_quality(identity: Identity = Depends(get_identity)):
-    if not can_view_analytics(identity.role):
-        raise HTTPException(403, "Officer/admin role required.")
+async def get_service_quality(_admin: dict = Depends(require_admin)):
     return await service_quality()
