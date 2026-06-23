@@ -229,6 +229,7 @@ export async function streamChat(
   const decoder = new TextDecoder();
   let buffer = "";
   let full = "";
+  let doneFired = false;
 
   while (true) {
     const { done, value } = await reader.read();
@@ -255,13 +256,17 @@ export async function streamChat(
         } else if (data.type === "sources") cb.onSources?.(data.sources);
         else if (data.type === "route") cb.onRoute?.({ kind: data.kind, label: data.label });
         else if (data.type === "block") cb.onBlock?.({ kind: data.kind, data: data.data });
-        else if (data.type === "done")
+        else if (data.type === "done") {
+          doneFired = true;
           cb.onDone?.(full || data.answer, { timings: data.timings, route: data.route });
+        }
         else if (data.type === "error") cb.onError?.(data.message);
       } catch {
         /* ignore keep-alive lines */
       }
     }
   }
-  if (full) cb.onDone?.(full);
+  // Only fire onDone here if the stream ended without a 'done' event (e.g. the
+  // connection dropped) — otherwise it would fire twice and drop route/timings.
+  if (!doneFired && full) cb.onDone?.(full);
 }

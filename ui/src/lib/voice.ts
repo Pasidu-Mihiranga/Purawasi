@@ -54,10 +54,11 @@ export async function askVoice(
   opts?: { onMeta?: (m: { session_id?: string }) => void },
 ) {
   let full = "";
-  const res = await fetch(`${BASE}/voice/ask?text=${encodeURIComponent(text)}`, {
+  const res = await fetch(`${BASE}/voice/ask`, {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({
+      text,
       language,
       user_id: localStorage.getItem("purawasi_user_id"),
       session_id: localStorage.getItem("purawasi_session_id"),
