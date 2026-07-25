@@ -6,6 +6,7 @@ metadata needed for citations and official-vs-community separation.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from src.infrastructure.config import settings
@@ -25,6 +26,7 @@ class RetrievedChunk:
     section_title: str
     service: str | None = None
     district: str | None = None
+    language: str | None = None
 
     def citation(self) -> dict:
         return {
@@ -32,6 +34,8 @@ class RetrievedChunk:
             "source_url": self.source_url,
             "section_title": self.section_title,
             "service": self.service,
+            "district": self.district,
+            "language": self.language,
             "score": round(self.score, 3),
         }
 
@@ -64,6 +68,8 @@ def retrieve(
     query: str,
     service: str | None = None,
     district: str | None = None,
+    source: str | None = None,
+    language: str | None = None,
     top_k: int | None = None,
     min_score: float = 0.2,
 ) -> list[RetrievedChunk]:
@@ -74,46 +80,69 @@ def retrieve(
     flt: dict = {}
     if service:
         flt["service"] = service
-    # District filter is best-effort; we retry without it if nothing comes back.
+    if source:
+        flt["source"] = source
+    if language:
+        flt["language"] = language
+    relaxed_flt = {key: value for key, value in flt.items() if key != "district"}
 
     if embedder.is_stub:
         # No real embeddings (no API keys) → lexical fallback keeps demos useful.
         points = qdrant.lexical_search(
             settings.qdrant_kb_collection, query, limit=top_k, flt=flt or None
         )
-        if not points and flt:
-            points = qdrant.lexical_search(settings.qdrant_kb_collection, query, limit=top_k)
+        if not points and relaxed_flt != flt:
+            points = qdrant.lexical_search(
+                settings.qdrant_kb_collection, query, limit=top_k, flt=relaxed_flt or None
+            )
         min_score = 0.0
     else:
         # Hybrid retrieval: fuse dense (semantic) + sparse (lexical) via RRF so
         # both meaning and exact-term matches (form names, office codes) count.
         qvec = embedder.embed_query(query)
-        pool = max(top_k + 4, 8)
+        pool = max(top_k * 3, 12)
         dense = qdrant.search(settings.qdrant_kb_collection, qvec, limit=pool, flt=flt or None)
         sparse = qdrant.lexical_search(
             settings.qdrant_kb_collection, query, limit=pool, flt=flt or None
         )
-        if not dense and not sparse and flt:
-            dense = qdrant.search(settings.qdrant_kb_collection, qvec, limit=pool)
-            sparse = qdrant.lexical_search(settings.qdrant_kb_collection, query, limit=pool)
-        points = _rrf_fuse(dense, sparse, weights=[1.0, 0.5])[:top_k]
+        if not dense and not sparse and relaxed_flt != flt:
+            dense = qdrant.search(
+                settings.qdrant_kb_collection, qvec, limit=pool, flt=relaxed_flt or None
+            )
+            sparse = qdrant.lexical_search(
+                settings.qdrant_kb_collection, query, limit=pool, flt=relaxed_flt or None
+            )
+        points = _rrf_fuse(dense, sparse, weights=[1.0, 0.7])[:pool]
         # RRF scores are normalized ranks, not cosine — relax the floor.
         min_score = min(min_score, 0.05)
 
     results = []
+    seen_text: set[str] = set()
+    query_tokens = set(re.findall(r"[\w\u0d80-\u0dff\u0b80-\u0bff]+", query.lower()))
     for p in points:
-        if p.score < min_score:
-            continue
         pl = p.payload
+        text = pl.get("text", "")
+        normalized = re.sub(r"\s+", " ", text.strip().casefold())
+        if not normalized or normalized in seen_text:
+            continue
+        seen_text.add(normalized)
+        source_boost = 0.02 if pl.get("source", "official") == "official" else 0.0
+        exact_term_boost = 0.03 if query_tokens and query_tokens.intersection(
+            set(re.findall(r"[\w\u0d80-\u0dff\u0b80-\u0bff]+", text.lower()))
+        ) else 0.0
+        score = min(1.0, p.score + source_boost + exact_term_boost)
+        if score < min_score:
+            continue
         results.append(
             RetrievedChunk(
-                text=pl.get("text", ""),
-                score=p.score,
+                text=text,
+                score=score,
                 source=pl.get("source", "official"),
                 source_url=pl.get("source_url", ""),
                 section_title=pl.get("section_title", ""),
                 service=pl.get("service"),
                 district=pl.get("district"),
+                language=pl.get("language"),
             )
         )
     if district and results:
@@ -124,6 +153,7 @@ def retrieve(
             + (0.08 if d in c.text.lower() else 0),
             reverse=True,
         )
+    results = results[:top_k]
     log.debug(f"RAG retrieved {len(results)} chunks for query='{query[:50]}'")
     return results
 

@@ -47,12 +47,17 @@ def lookup(query: str, threshold: float = CAG_THRESHOLD) -> CagHit | None:
 
 
 def add_to_cache(question: str, answer: str, service: str | None = None) -> None:
+    import uuid
+
     qdrant = get_qdrant()
     embedder = get_kb_embedder()
     qdrant.ensure_collection(settings.qdrant_cag_collection, embedder.dim)
     vec = embedder.embed_query(question)
+    # Deterministic id per question so re-seeding FAQs upserts instead of duplicating.
+    cid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"cag|{question.strip().lower()}"))
     qdrant.upsert(
         settings.qdrant_cag_collection,
         [vec],
         [{"question": question, "answer": answer, "service": service}],
+        ids=[cid],
     )
