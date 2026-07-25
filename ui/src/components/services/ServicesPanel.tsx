@@ -14,6 +14,7 @@ import { ServiceChecklist } from "./ServiceChecklist";
 import { JourneyTimeline } from "./JourneyTimeline";
 import { OfficeRoutingCard } from "./OfficeRoutingCard";
 import { EnrichmentPopup } from "./EnrichmentPopup";
+import { instantiateChecklist } from "@/lib/tasks";
 
 export function ServicesPanel() {
   const [service, setService] = useState("passport");
@@ -22,6 +23,22 @@ export function ServicesPanel() {
   const [offices, setOffices] = useState<Office[]>([]);
   const [loading, setLoading] = useState(false);
   const [showReport, setShowReport] = useState(false);
+  const [savingTasks, setSavingTasks] = useState(false);
+  const [taskMessage, setTaskMessage] = useState<string | null>(null);
+
+  async function saveChecklistToTasks() {
+    setSavingTasks(true);
+    setTaskMessage(null);
+    try {
+      const created = await instantiateChecklist(service, district || undefined);
+      setTaskMessage(created.length ? `${created.length} tasks added to Action Center.` : "Your Action Center already has this checklist.");
+      window.dispatchEvent(new CustomEvent("purawasi:tasks-updated"));
+    } catch {
+      setTaskMessage("Sign in with a guest session before saving tasks.");
+    } finally {
+      setSavingTasks(false);
+    }
+  }
 
   useEffect(() => {
     setLoading(true);
@@ -79,7 +96,11 @@ export function ServicesPanel() {
             Report missing
           </span>
         </NeuButton>
+        <NeuButton onClick={saveChecklistToTasks} disabled={savingTasks} className="text-sm text-accent">
+          {savingTasks ? "Saving…" : "Add to my tasks"}
+        </NeuButton>
       </div>
+      {taskMessage && <p className="text-xs font-semibold text-accent">{taskMessage}</p>}
 
       {showReport && (
         <EnrichmentPopup

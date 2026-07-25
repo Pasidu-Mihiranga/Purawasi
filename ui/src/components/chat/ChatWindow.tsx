@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Mic, Paperclip, Send, Waves } from "lucide-react";
+import { Mic, Paperclip, Send, Square, Waves } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { NeuInput } from "@/components/neu";
 import {
@@ -34,12 +34,16 @@ export function ChatWindow({
   language,
   lowBandwidth,
   sessionId,
+  pendingAsk,
+  translateTo,
   onTurn,
   onSessionCreated,
 }: {
   language: string;
   lowBandwidth: boolean;
   sessionId?: string | null;
+  pendingAsk?: { text: string; nonce: number } | null;
+  translateTo?: string | null;
   onTurn?: () => void;
   onSessionCreated?: (id: string) => void;
 }) {
@@ -55,6 +59,7 @@ export function ChatWindow({
   const [miroOn, setMiroOn] = useState(false);
   const [miroAvail, setMiroAvail] = useState(false);
   const [district, setDistrict] = useState(localStorage.getItem("purawasi_district") ?? "");
+  const [speaking, setSpeaking] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const runKeyRef = useRef(key);
@@ -188,9 +193,21 @@ export function ChatWindow({
     speechRef.current?.cancel();
     const queue = createSpeechQueue(language);
     speechRef.current = queue;
-    queue.push(content);
-    await queue.flush();
-    if (speechRef.current === queue) speechRef.current = null;
+    setSpeaking(true);
+    try {
+      queue.push(content);
+      await queue.flush();
+    } finally {
+      if (speechRef.current === queue) speechRef.current = null;
+      setSpeaking(false);
+    }
+  }
+
+  function stopSpeakingNow() {
+    speechRef.current?.cancel();
+    speechRef.current = null;
+    stopSpeaking();
+    setSpeaking(false);
   }
 
   async function handleVoiceTranscript(text: string) {
@@ -241,6 +258,16 @@ export function ChatWindow({
     else await runTurn(text);
   }
 
+  // Run a prompt pushed from outside (e.g. a "Suggested for you" chip).
+  const lastAskNonceRef = useRef(0);
+  useEffect(() => {
+    if (!pendingAsk || pendingAsk.nonce === lastAskNonceRef.current) return;
+    if (isRunning(sessionKey(sessionId))) return;
+    lastAskNonceRef.current = pendingAsk.nonce;
+    void runTurn(pendingAsk.text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per nonce
+  }, [pendingAsk?.nonce]);
+
   async function onAttach(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || busy) return;
@@ -282,10 +309,24 @@ export function ChatWindow({
           </div>
         )}
         {messages.map((m, i) => (
-          <MessageBubble key={i} message={m} />
+          <MessageBubble key={i} message={m} translateTo={translateTo} />
         ))}
         <div ref={endRef} />
       </div>
+
+      {speaking && (
+        <div className="flex justify-center pb-1">
+          <button
+            type="button"
+            onClick={stopSpeakingNow}
+            className="inline-flex items-center gap-2 rounded-2xl bg-accent px-4 py-2 text-xs font-semibold text-white shadow-neu transition-all hover:-translate-y-px active:translate-y-0.5 animate-fade-in-up"
+            aria-label="Stop the assistant from speaking"
+          >
+            <Square className="h-3.5 w-3.5 fill-current" />
+            Stop speaking
+          </button>
+        </div>
+      )}
 
       <div className="shrink-0 border-t border-accent-gold/20 pt-2 sm:pt-3 space-y-2">
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -296,7 +337,7 @@ export function ChatWindow({
               localStorage.setItem("purawasi_district", e.target.value);
             }}
             aria-label="Your district"
-            className="flex-1 min-w-[120px] rounded-xl bg-base px-2.5 py-2 text-xs text-foreground shadow-neu-inset-sm outline-none sm:flex-none sm:px-3"
+            className="min-h-[40px] w-full min-w-0 flex-1 rounded-xl bg-base px-2.5 py-2 text-xs text-foreground shadow-neu-inset-sm outline-none min-[420px]:w-auto sm:flex-none sm:px-3"
           >
             <option value="">All districts</option>
             {DISTRICTS.map((d) => (
