@@ -7,12 +7,14 @@ in-memory store so the whole product runs locally with zero infra.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import time
 import uuid
 from collections import defaultdict
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from src.infrastructure.config import settings
@@ -37,7 +39,10 @@ _SERIAL_ID_TABLES = {"districts", "offices", "sensitive_mappings"}
 # Tables that have no ``created_at`` column.
 _NO_CREATED_AT_TABLES = {"services", "districts", "offices"}
 # Columns stored as JSONB that must be (de)serialised at the boundary.
-_JSONB_COLUMNS = {"steps", "reporters", "meta", "timings"}
+_JSONB_COLUMNS = {
+    "steps", "reporters", "meta", "timings", "channels",
+    "crowd_by_weekday", "seasonality", "online_alternative",
+}
 
 
 def new_id() -> str:
@@ -85,6 +90,16 @@ class InMemoryStore:
                 return r
         return None
 
+    async def claim(
+        self, table: str, row_id: str, expected_status: str, patch: dict
+    ) -> dict | None:
+        """Atomically apply a status-guarded patch in the local store."""
+        for row in self._tables.get(table, []):
+            if row.get("id") == row_id and row.get("status") == expected_status:
+                row.update(patch)
+                return row
+        return None
+
     async def delete(self, table: str, row_id: str) -> bool:
         before = len(self._tables.get(table, []))
         self._tables[table] = [r for r in self._tables.get(table, []) if r.get("id") != row_id]
@@ -92,6 +107,55 @@ class InMemoryStore:
 
     async def count(self, table: str, where: dict | None = None) -> int:
         return len(await self.list(table, where=where))
+
+
+class FileStore(InMemoryStore):
+    """In-memory store that persists to a JSON file so local data (chat sessions,
+    turns, profiles, interests) survives API restarts — the default when no
+    DATABASE_URL is set. Writes flush the whole store atomically; fine for the
+    single-process local scale this mode targets."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__()
+        from pathlib import Path
+
+        self._path = Path(path)
+        self._load()
+
+    def _load(self) -> None:
+        try:
+            if self._path.exists():
+                data = json.loads(self._path.read_text())
+                self._tables = defaultdict(list, {k: list(v) for k, v in data.items()})
+                log.info(f"Loaded local store from {self._path} ({sum(len(v) for v in data.values())} rows)")
+        except Exception as exc:  # pragma: no cover
+            log.warning(f"Local store load failed ({exc}); starting empty")
+
+    def _flush(self) -> None:
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self._path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self._tables))
+            tmp.replace(self._path)  # atomic
+        except Exception as exc:  # pragma: no cover
+            log.warning(f"Local store flush failed: {exc}")
+
+    async def insert(self, table: str, row: dict) -> dict:
+        r = await super().insert(table, row)
+        self._flush()
+        return r
+
+    async def update(self, table: str, row_id: str, patch: dict) -> dict | None:
+        r = await super().update(table, row_id, patch)
+        if r is not None:
+            self._flush()
+        return r
+
+    async def delete(self, table: str, row_id: str) -> bool:
+        ok = await super().delete(table, row_id)
+        if ok:
+            self._flush()
+        return ok
 
 
 def _encode_row(row: dict) -> tuple[list[str], list[str], dict]:
@@ -157,6 +221,9 @@ class PostgresStore(InMemoryStore):
                 ctx.check_hostname = False
                 ctx.verify_mode = ssl_lib.CERT_NONE
                 log.warning("DB TLS verification disabled (DB_SSL_INSECURE=1) — do not use in production")
+            db_host = (url.split("@", 1)[-1].split("/", 1)[0].split(":", 1)[0]).lower()
+            local_db = db_host in {"db", "localhost", "127.0.0.1", "::1"}
+            ssl_arg: ssl_lib.SSLContext | bool = False if local_db or os.getenv("DB_SSL_DISABLE") == "1" else ctx
             self._engine = create_async_engine(
                 url,
                 pool_pre_ping=True,
@@ -164,7 +231,7 @@ class PostgresStore(InMemoryStore):
                 max_overflow=5,
                 pool_recycle=900,
                 connect_args={
-                    "ssl": ctx,
+                    "ssl": ssl_arg,
                     "statement_cache_size": 0,
                     "prepared_statement_cache_size": 0,
                     "prepared_statement_name_func": lambda: f"__asyncpg_{_uuid.uuid4()}__",
@@ -175,7 +242,6 @@ class PostgresStore(InMemoryStore):
             log.warning(f"Postgres unavailable, using in-memory store: {exc}")
 
     async def _exec(self, sql: str, params: dict | None = None, *, fetch: str = "none"):
-        import asyncio
 
         from sqlalchemy import text
 
@@ -272,6 +338,23 @@ class PostgresStore(InMemoryStore):
             log.error(f"Postgres update {table} failed: {exc}")
             raise
 
+    async def claim(
+        self, table: str, row_id: str, expected_status: str, patch: dict
+    ) -> dict | None:
+        if self._engine is None:
+            return await super().claim(table, row_id, expected_status, patch)
+        cols, placeholders, params = _encode_row(patch)
+        set_clause = ", ".join(f"{c} = {ph}" for c, ph in zip(cols, placeholders, strict=False))
+        params.update({"id": row_id, "expected_status": expected_status})
+        sql = (f"update {_ident(table)} set {set_clause} where id = :id "
+               "and status = :expected_status returning *")
+        try:
+            out = await self._exec(sql, params, fetch="one")
+            return _decode_row(out)
+        except Exception as exc:
+            log.error(f"Postgres claim on {table} failed: {exc}")
+            raise
+
     async def delete(self, table: str, row_id: str) -> bool:
         if self._engine is None:
             return await super().delete(table, row_id)
@@ -305,5 +388,13 @@ class PostgresStore(InMemoryStore):
 def get_store() -> InMemoryStore:
     if settings.database_url:
         return PostgresStore()
+    # No external DB: persist to a local JSON file so chats/sessions survive
+    # restarts (set LOCAL_STORE_PATH to relocate; empty to force pure in-memory).
+    import os
+
+    path = os.getenv("LOCAL_STORE_PATH", str(Path(__file__).resolve().parents[3] / "data" / "local_store.json"))
+    if path:
+        log.info(f"Using file-backed local store at {path}")
+        return FileStore(path)
     log.info("Using in-memory relational store (no DATABASE_URL configured)")
     return InMemoryStore()
