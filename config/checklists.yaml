@@ -90,3 +90,404 @@ checklists:
       - Obtain fitness certificate (if required)
       - Apply for revenue licence (online or provincial office)
       - Receive licence
+
+  marriage_certificate:
+    eligibility:
+      - Both parties eligible to marry under the applicable law
+    items:
+      - label: Identity documents of both parties
+        description: NIC or passport for each party.
+        required: true
+      - label: Birth certificates
+        description: Of both parties.
+        required: true
+      - label: Proof a previous marriage ended
+        description: Divorce decree or death certificate of a former spouse, if applicable.
+        required: false
+      - label: Payment of fee
+        description: Notice and certified-copy fees.
+        required: true
+    journey:
+      - Give notice of marriage to the registrar
+      - Provide identity and supporting documents
+      - Marriage solemnized and registered
+      - Obtain certified copy
+
+  land_deed:
+    eligibility:
+      - Owner, buyer, or lawful heir of the land
+    items:
+      - label: Existing deed or title
+        description: Original deed (or title certificate under Bim Saviya).
+        required: true
+      - label: Survey plan
+        description: Prepared by a licensed surveyor.
+        required: true
+      - label: Identity documents
+        description: NIC of the parties.
+        required: true
+      - label: Death certificate & proof of heirship
+        description: For inherited land (will or court order).
+        required: false
+      - label: Stamp duty & registration fees
+        description: Paid at transfer/registration.
+        required: true
+    journey:
+      - Notary prepares the deed
+      - Obtain/confirm the survey plan
+      - Pay stamp duty
+      - Register at the Land Registry
+
+  business_registration:
+    eligibility:
+      - Applicant is the proprietor, partner, or company director
+    items:
+      - label: Reserved business/company name
+        description: Approved unique name.
+        required: true
+      - label: Identity documents
+        description: NIC of proprietor/partners/directors.
+        required: true
+      - label: Registered address proof
+        description: Address of the business/registered office.
+        required: true
+      - label: Incorporation forms & articles
+        description: For companies (Forms 1, 18, 19 and articles) via eROC.
+        required: false
+      - label: Payment of fees
+        description: Registration/incorporation fees.
+        required: true
+    journey:
+      - Reserve the name
+      - Prepare and submit registration/incorporation forms
+      - Pay the fees
+      - Receive the certificate; obtain a TIN
+
+  welfare:
+    eligibility:
+      - Resident household applying within the published window
+    items:
+      - label: NIC of the applicant
+        description: Head of household / applicant.
+        required: true
+      - label: Household details
+        description: Members, income, and circumstances for means assessment.
+        required: true
+      - label: Bank account details
+        description: For benefit payments.
+        required: true
+    journey:
+      - Apply through Grama Niladhari / Divisional Secretariat in the window
+      - Means assessment and scoring
+      - Selection list published (appeal if not selected)
+      - Benefits paid to bank account
+
+  pensions:
+    eligibility:
+      - Eligible public-sector retiree or qualifying dependent
+    items:
+      - label: Retirement / appointment letter
+        description: Evidence of qualifying service.
+        required: true
+      - label: NIC
+        description: Of the pensioner / claimant.
+        required: true
+      - label: Bank account details
+        description: For monthly payments.
+        required: true
+      - label: Dependent / relationship certificates
+        description: Marriage / birth / death certificates for survivor pensions.
+        required: false
+    journey:
+      - Submit the pension claim with documents
+      - Verification by the pensions office / Divisional Secretariat
+      - Pension awarded
+      - Monthly payments to bank account
+
+  driving_licence:
+    eligibility:
+      - At least the minimum age for the vehicle class
+      - Medically fit to drive
+    items:
+      - label: National Identity Card (NIC)
+        description: Original plus a photocopy.
+        required: true
+      - label: Medical fitness certificate
+        description: From an approved medical officer.
+        required: true
+      - label: Learner's permit
+        description: Obtained before the practical trial.
+        required: true
+      - label: Photographs
+        description: Recent photos to the required standard.
+        required: true
+      - label: Payment of fee
+        description: Test and licence fees.
+        required: true
+    journey:
+      - Obtain a learner's permit
+      - Pass the written/oral test
+      - Pass the practical driving trial
+      - Pay the fee and collect the smart-card licence
+
+  police_clearance:
+    eligibility:
+      - Applicant needing a criminal-record/character certificate
+    items:
+      - label: NIC or passport
+        description: Identity proof.
+        required: true
+      - label: Photographs
+        description: Recent photos to the required standard.
+        required: true
+      - label: Purpose & destination country
+        description: For visa/employment/migration.
+        required: true
+      - label: Payment of fee
+        description: Prescribed application fee.
+        required: true
+    journey:
+      - Apply at Police HQ (Mount Lavinia) or online
+      - Submit identity, photos, and purpose
+      - Pay the fee
+      - Collect / receive the certificate
+
+  dual_citizenship:
+    eligibility:
+      - Person of Sri Lankan origin holding or seeking another citizenship
+    items:
+      - label: Proof of Sri Lankan origin
+        description: Birth certificate or earlier citizenship evidence.
+        required: true
+      - label: Evidence of foreign citizenship / PR
+        description: Foreign passport or residency document.
+        required: true
+      - label: Completed application
+        description: Prescribed dual-citizenship form.
+        required: true
+      - label: Payment of fee
+        description: Prescribed processing fee.
+        required: true
+    journey:
+      - Submit the application with supporting documents
+      - Pay the fee
+      - Processing by the Department of Immigration & Emigration
+      - Receive the dual-citizenship certificate
+
+  death_certificate:
+    eligibility:
+      - The death occurred / was registered in Sri Lanka
+    items:
+      - label: Informant's identity document
+        description: NIC of the person requesting / registering.
+        required: true
+      - label: Deceased's details
+        description: Name, date, place, and cause of death.
+        required: true
+      - label: Medical certificate of cause of death
+        description: Where applicable, from the certifying medical officer.
+        required: false
+      - label: Payment of fee
+        description: Per certified copy.
+        required: true
+    journey:
+      - Register the death with the area registrar
+      - Provide details and supporting documents
+      - Pay the fee
+      - Receive certified copies
+
+  visa:
+    eligibility:
+      - Foreign national visiting or residing in Sri Lanka
+    items:
+      - label: Passport
+        description: Valid for the required period.
+        required: true
+      - label: ETA / visa application
+        description: Electronic Travel Authorization or the relevant visa form.
+        required: true
+      - label: Supporting documents
+        description: Sponsorship/employment/financial proof for residence visas.
+        required: false
+      - label: Payment of fee
+        description: Visa/ETA fee.
+        required: true
+    journey:
+      - Apply for ETA online (or visa category at the Department)
+      - Submit supporting documents
+      - Pay the fee
+      - Receive approval / extend at the Department
+
+  ird_tax:
+    eligibility:
+      - Individual or business liable to register
+    items:
+      - label: Identity / business documents
+        description: NIC and business registration where applicable.
+        required: true
+      - label: Bank account details
+        description: For refunds / payments.
+        required: true
+      - label: Income / turnover information
+        description: To determine tax type and liability.
+        required: true
+    journey:
+      - Register for a TIN on the IRD e-Services portal
+      - Register for the applicable tax (income tax / PAYE / VAT)
+      - File returns by the deadlines
+      - Pay any tax due
+
+  epf_etf:
+    eligibility:
+      - EPF/ETF member or nominee of a deceased member
+    items:
+      - label: NIC
+        description: Of the member / claimant.
+        required: true
+      - label: Membership number
+        description: EPF/ETF membership details.
+        required: true
+      - label: Bank account details
+        description: For the benefit payment.
+        required: true
+      - label: Death certificate & proof of heirship
+        description: For a nominee claiming a deceased member's balance.
+        required: false
+    journey:
+      - Confirm the qualifying ground (retirement, age, migration, etc.)
+      - Submit the claim form via employer / the Fund
+      - Verification
+      - Benefit paid to bank account
+
+  exams:
+    eligibility:
+      - Candidate of the relevant public examination
+    items:
+      - label: Index number
+        description: Examination index number.
+        required: true
+      - label: NIC
+        description: Identity proof.
+        required: true
+      - label: Payment of fee
+        description: For certified sheets / re-scrutiny / verification.
+        required: false
+    journey:
+      - Check results on the Department of Examinations portal
+      - Request certified sheets / re-scrutiny if needed
+      - Pay the fee
+      - Receive the certified result / certificate
+
+  foreign_employment:
+    eligibility:
+      - Citizen taking up employment abroad
+    items:
+      - label: Passport
+        description: Valid travel document.
+        required: true
+      - label: NIC
+        description: Identity proof.
+        required: true
+      - label: Job offer / contract
+        description: From the foreign employer / agency.
+        required: true
+      - label: Pre-departure training certificate
+        description: For relevant job categories.
+        required: false
+      - label: Payment of fee
+        description: SLBFE registration fee.
+        required: true
+    journey:
+      - Secure a job offer through an approved channel
+      - Complete pre-departure training (if required)
+      - Register with the SLBFE
+      - Depart with insurance / protection in place
+
+  gn_certificate:
+    eligibility:
+      - Resident of the Grama Niladhari division
+    items:
+      - label: NIC
+        description: Identity proof.
+        required: true
+      - label: Supporting documents
+        description: Proof of residence / income as relevant.
+        required: true
+    journey:
+      - Visit the area Grama Niladhari with your NIC
+      - Provide supporting documents
+      - GN issues the certificate (countersigned by the DS where needed)
+
+  name_change:
+    eligibility:
+      - Holder correcting or changing NIC particulars
+    items:
+      - label: Amendment application
+        description: Through Grama Niladhari and Divisional Secretariat.
+        required: true
+      - label: Certified supporting documents
+        description: Corrected birth/marriage certificate or court order / deed poll.
+        required: true
+      - label: Existing NIC
+        description: Current card for amendment.
+        required: true
+    journey:
+      - Obtain certified supporting documents
+      - Submit the amendment via Grama Niladhari / Divisional Secretariat
+      - Processing at the Department for Registration of Persons
+      - Collect the amended NIC
+
+  attestation:
+    eligibility:
+      - Holder of a Sri Lankan document for use abroad
+    items:
+      - label: Original document
+        description: Certificate / commercial paper to be attested.
+        required: true
+      - label: Photocopies
+        description: Of each document.
+        required: true
+      - label: NIC / passport
+        description: Identity proof.
+        required: true
+      - label: Translation
+        description: Where the destination requires it.
+        required: false
+    journey:
+      - Get the document certified by the issuing authority / translator
+      - Submit to the Consular Division for attestation
+      - Pay the fee
+      - Legalize at the destination country's mission
+
+  legal_aid:
+    eligibility:
+      - Person who cannot afford a lawyer (means-assessed)
+    items:
+      - label: NIC
+        description: Identity proof.
+        required: true
+      - label: Case documents
+        description: Papers related to your matter.
+        required: true
+    journey:
+      - Visit the nearest Legal Aid Commission centre
+      - Means assessment of eligibility
+      - Receive advice / mediation / representation
+
+  senior_citizen:
+    eligibility:
+      - Sri Lankan aged 60 or above
+    items:
+      - label: NIC
+        description: Proof of age and identity.
+        required: true
+      - label: Photographs
+        description: Recent photos to the required standard.
+        required: true
+      - label: Application form
+        description: From the Divisional Secretariat / Elders' committee.
+        required: true
+    journey:
+      - Apply at the Divisional Secretariat / Elders' committee
+      - Provide NIC and photographs
+      - Receive the senior citizens' identity card

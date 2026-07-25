@@ -25,6 +25,26 @@ _SERVICE_KEYWORDS = {
     "divisional_secretariat": ["divisional secretariat", "grama niladhari", "ප්‍රාදේශීය"],
     "welfare": ["welfare", "samurdhi", "aswesuma", "සුභසාධන", "நலன்"],
     "pensions": ["pension", "retirement", "විශ්‍රාම", "ஓய்வூதிய"],
+    "driving_licence": ["driving licence", "driving license", "driver", "learner permit",
+                        "රියදුරු බලපත", "ஓட்டுநர் உரிமம்"],
+    "police_clearance": ["police clearance", "police report", "character certificate",
+                         "පොලිස් නිශ්කාශන", "காவல்துறை சான்றிதழ்"],
+    "dual_citizenship": ["dual citizenship", "citizenship", "ද්විත්ව පුරවැසි", "இரட்டை குடியுரிமை"],
+    "death_certificate": ["death certificate", "death cert", "මරණ සහතික", "இறப்பு சான்றிதழ்"],
+    "visa": ["visa", "eta", "immigration visa", "visit visa", "වීසා", "விசா"],
+    "ird_tax": ["income tax", "tin number", "inland revenue", "vat", "ආදායම් බදු", "வருமான வரி"],
+    "epf_etf": ["epf", "etf", "provident fund", "භාරකාර අරමුදල", "சேமலாப நிதி"],
+    "exams": ["exam result", "o/l result", "a/l result", "ol result", "al result",
+              "විභාග ප්‍රතිඵල", "பரீட்சை முடிவு"],
+    "foreign_employment": ["foreign employment", "slbfe", "work abroad", "විදේශ රැකියා",
+                           "வெளிநாட்டு வேலை"],
+    "gn_certificate": ["residence certificate", "income certificate",
+                       "පදිංචි සහතික", "வசிப்பிட சான்றிதழ்"],
+    "name_change": ["name change", "amend nic", "correct name", "නාම සංශෝධන", "பெயர் மாற்றம்"],
+    "attestation": ["attestation", "legalization", "legalisation", "consular",
+                    "සත්‍යාපනය", "சான்றொப்பம்"],
+    "legal_aid": ["legal aid", "free lawyer", "legal assistance", "නීති ආධාර", "சட்ட உதவி"],
+    "senior_citizen": ["senior citizen", "elders card", "elderly", "වැඩිහිටි", "மூத்த குடிமகன்"],
 }
 
 _NODE_BY_INTENT = {
@@ -102,3 +122,8 @@ def resolve_routes(message: str) -> list[Route]:
     except Exception as exc:
         log.debug(f"Router LLM unavailable, using heuristic: {exc}")
         return _heuristic_routes(message)
+
+
+def resolve_routes_heuristic(message: str) -> list[Route]:
+    """Deterministic route fallback for a slow/unavailable router provider."""
+    return _heuristic_routes(message)
