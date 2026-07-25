@@ -59,6 +59,9 @@ async def seed_domain() -> None:
     from src.infrastructure.db.store import get_store
 
     store = get_store()
+    # Operations priors are seeded independently of the services table so an
+    # existing deployment picks them up without a forced re-seed.
+    await _seed_operations()
     if await store.count("services") > 0:
         return
     services = yaml.safe_load((CONFIG / "services.yaml").read_text())["services"]
@@ -71,6 +74,16 @@ async def seed_domain() -> None:
     for o in districts_cfg.get("offices", []):
         await store.insert("offices", o)
     log.info("Seeded services, districts, and offices")
+
+
+async def _seed_operations() -> None:
+    """Seed visit-timing priors. Never fatal — the advisor degrades to the YAML."""
+    try:
+        from src.services.timing_service.catalog import seed_service_operations
+
+        await seed_service_operations()
+    except Exception as exc:  # pragma: no cover - optional enrichment
+        log.debug(f"Service operations seed skipped: {exc}")
 
 
 def seed_all() -> None:

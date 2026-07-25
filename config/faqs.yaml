@@ -19,3 +19,69 @@ faqs:
       Submit the application through your Grama Niladhari and Divisional Secretariat
       with your birth certificate and required photographs. The Department for
       Registration of Persons issues the card.
+  - service: driving_licence
+    question: How do I get a driving licence in Sri Lanka?
+    answer: >
+      Get a learner's permit, then pass the written/oral test and a practical trial
+      at the Department of Motor Traffic. Bring your NIC, a medical fitness certificate,
+      and photographs. Confirm the current fee and required medical form on the DMT website.
+  - service: police_clearance
+    question: How do I get a police clearance certificate?
+    answer: >
+      Apply to Police Headquarters (Mount Lavinia) or online with your NIC/passport,
+      photographs, the purpose, and destination country, plus the fee. Apply early — it
+      is commonly needed for visas and foreign employment and takes time to process.
+  - service: dual_citizenship
+    question: Can I hold dual citizenship in Sri Lanka?
+    answer: >
+      Yes. Sri Lankans with (or applying for) another citizenship can apply to the
+      Department of Immigration & Emigration to retain or resume Sri Lankan citizenship,
+      with proof of origin, evidence of foreign status, and the prescribed fee.
+  - service: death_certificate
+    question: How do I get a death certificate?
+    answer: >
+      Register the death with the registrar of the division where it occurred, then obtain
+      certified copies from the District Registrar or Divisional Secretariat. It is needed
+      for inheritance, pensions, bank, and insurance matters.
+  - service: visa
+    question: How does a tourist get a visa for Sri Lanka?
+    answer: >
+      Most visitors obtain an Electronic Travel Authorization (ETA) online before arrival,
+      or on arrival for eligible nationalities. Visit visas can be extended at the Department
+      of Immigration & Emigration. Check the official immigration site for your category.
+  - service: ird_tax
+    question: How do I register for a TIN or income tax?
+    answer: >
+      Register for a Taxpayer Identification Number (TIN) and any applicable taxes through
+      the Inland Revenue Department e-Services portal with your identity and business details.
+      A TIN is often needed to open accounts, clear vehicles, or register a business.
+  - service: epf_etf
+    question: How do I withdraw my EPF balance?
+    answer: >
+      EPF benefits can be claimed on retirement, reaching the qualifying age, permanent
+      migration, or other approved grounds, using the claim form, NIC, and bank details via
+      your employer or the Fund. Confirm the qualifying conditions with the EPF.
+  - service: welfare
+    question: How do I apply for Aswesuma benefits?
+    answer: >
+      Apply during published application windows through your Grama Niladhari and Divisional
+      Secretariat. Eligibility is means-tested and scored; unsuccessful applicants can appeal
+      within the notified period. Benefits are paid to a bank account.
+  - service: exams
+    question: How do I check my O/L or A/L results?
+    answer: >
+      Results are released on the Department of Examinations results portal using your index
+      number. Certified result sheets, re-scrutiny (recorrection), and verification for foreign
+      institutions are requested from the Department with the prescribed fee.
+  - service: foreign_employment
+    question: Do I need to register before working abroad?
+    answer: >
+      Yes — register with the Sri Lanka Bureau of Foreign Employment (SLBFE) before departure
+      for insurance, protection, and welfare support, using your job contract, passport, NIC,
+      and (for relevant categories) a pre-departure training certificate.
+  - service: gn_certificate
+    question: How do I get a residence or character certificate?
+    answer: >
+      Your area Grama Niladhari issues residence, character, and income certificates. Visit
+      the GN of your division with your NIC and supporting documents; some are countersigned
+      by the Divisional Secretariat. Usually there is no or only a nominal fee.

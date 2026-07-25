@@ -133,3 +133,246 @@ entries:
       search by ministry or service name. The Government Information Center (GIC)
       at gic.gov.lk provides telephone and walk-in guidance. Always verify current
       fees and processing times on the relevant department website before applying.
+
+  # ── Expanded coverage (added to answer a wider range of citizen services) ──
+
+  - service: driving_licence
+    title: Driving Licence — Application, Test & Renewal
+    source_url: https://dmt.gov.lk/
+    text: |
+      Driving Licence (Department of Motor Traffic). A new driver first obtains a
+      learner's permit, then passes a written/oral test and a practical driving
+      trial for the relevant vehicle class. Applicants submit a completed application,
+      their National Identity Card (NIC), a medical fitness certificate from an
+      approved medical officer, and photographs. The licence is issued as a smart-card.
+      Renewals before or after expiry, adding new vehicle classes, duplicates for a
+      lost licence, and converting a foreign licence each have their own forms.
+      Tests are booked at DMT offices; confirm the current fee, eligible age, and
+      required medical form on the DMT website before applying.
+
+  - service: police_clearance
+    title: Police Clearance Certificate (Character Certificate)
+    source_url: https://www.police.lk/
+    text: |
+      Police Clearance Certificate (Sri Lanka Police). This certificate confirms a
+      person's criminal-record status and is commonly required for foreign employment,
+      visas, migration, and some local jobs. Applications are made to the Police
+      Headquarters (Mount Lavinia) or online, with your NIC or passport, recent
+      photographs, the purpose and destination country, and the relevant fee. For
+      applicants abroad, requests can be routed through Sri Lankan diplomatic missions.
+      Processing takes time, so apply well before any visa or job deadline; verify the
+      current procedure and fee on the Police website.
+
+  - service: dual_citizenship
+    title: Dual Citizenship & Resumption of Citizenship
+    source_url: https://www.immigration.gov.lk/
+    text: |
+      Dual Citizenship (Department of Immigration & Emigration). Sri Lankans who
+      acquired or intend to acquire another citizenship can apply to retain or resume
+      Sri Lankan citizenship. Applicants submit the prescribed form, proof of Sri
+      Lankan origin (such as a birth certificate), evidence of foreign citizenship or
+      permanent residency, and the prescribed fee. Approved applicants receive a dual
+      citizenship certificate. Minor children can often be included. Confirm current
+      eligibility categories, fees, and required documents with the Department.
+
+  - service: death_certificate
+    title: Death Certificate — Registration & Certified Copies
+    source_url: https://www.rgd.gov.lk/
+    text: |
+      Death Certificate (Registrar General's Department). A death is registered with
+      the registrar of the division where it occurred, usually within the prescribed
+      period, by an informant providing the deceased's details and cause of death
+      (medical certificate of cause of death where applicable). Certified copies are
+      obtained from the District Registrar or Divisional Secretariat and are needed
+      for inheritance, pensions, bank, and insurance matters. Late registration
+      requires additional documentation and an inquiry. Fees apply per certified copy.
+
+  - service: visa
+    title: Visas, ETA & Visit/Residence Visas
+    source_url: https://www.immigration.gov.lk/
+    text: |
+      Visas (Department of Immigration & Emigration). Visitors to Sri Lanka generally
+      obtain an Electronic Travel Authorization (ETA) online before arrival or, for
+      eligible nationalities, on arrival. Visit visas can be extended at the Department
+      in Battaramulla. Residence visas (for employment, investment, family, religious,
+      or student purposes) require sponsorship and supporting documents. Overstaying
+      attracts penalties. Citizens assisting foreign relatives or employees should
+      check the correct visa category, validity, and fees on the official immigration site.
+
+  - service: ird_tax
+    title: Income Tax, TIN & VAT (Inland Revenue)
+    source_url: https://www.ird.gov.lk/
+    text: |
+      Inland Revenue (Department of Inland Revenue). Individuals and businesses
+      register for a Taxpayer Identification Number (TIN) and, where liable, for
+      income tax, PAYE/APIT, or VAT. Registration and returns are filed through the
+      IRD e-Services portal. You provide identity documents, business details, and
+      bank information. A TIN is often required to open certain accounts, clear
+      vehicles, or register a business. File returns by the published deadlines to
+      avoid penalties; confirm current thresholds and rates on the IRD website.
+
+  - service: epf_etf
+    title: EPF / ETF — Provident Fund Membership & Withdrawal
+    source_url: https://www.epf.lk/
+    text: |
+      Employees' Provident Fund (EPF) and Employees' Trust Fund (ETF). Private-sector
+      employees contribute to the EPF (with employer contributions) and the ETF as
+      retirement savings. Members can check balances, and claim benefits on retirement,
+      reaching the qualifying age, permanent migration, or other approved grounds, by
+      submitting the relevant claim form, NIC, and bank details through the employer or
+      the Fund. Nominees claim a deceased member's balance with a death certificate and
+      proof of heirship. Verify current claim forms and qualifying conditions with the EPF/ETF.
+
+  - service: welfare
+    title: Aswesuma Income Support — Eligibility & Appeals
+    source_url: https://www.welfarebenefits.gov.lk/
+    text: |
+      Aswesuma (Welfare Benefits Board). Aswesuma is the means-tested income-support
+      programme replacing earlier schemes such as Samurdhi. Households apply during
+      published application windows through the Grama Niladhari and Divisional
+      Secretariat; eligibility is scored against multidimensional criteria. Selected
+      categories include transitional, vulnerable, poor, and extremely poor. Applicants
+      who are not selected can lodge an appeal or objection within the notified period.
+      Benefits are paid to a bank account. Confirm current application windows and
+      criteria with the Welfare Benefits Board / Divisional Secretariat.
+
+  - service: exams
+    title: Examination Results & Certificates (O/L, A/L)
+    source_url: https://www.doenets.lk/
+    text: |
+      Department of Examinations. Results of the G.C.E. Ordinary Level (O/L) and
+      Advanced Level (A/L) and other public examinations are released online on the
+      Department's results portal. Certified result sheets and certificates, re-scrutiny
+      (recorrection) requests, and verification for foreign institutions are requested
+      from the Department with your index number, NIC, and the prescribed fee. Apply
+      within the published deadlines for re-scrutiny. Confirm the current procedure and
+      fees on the Department of Examinations website.
+
+  - service: foreign_employment
+    title: Foreign Employment Registration (SLBFE)
+    source_url: https://www.slbfe.lk/
+    text: |
+      Sri Lanka Bureau of Foreign Employment (SLBFE). Citizens taking up jobs abroad
+      should register with the SLBFE before departure to obtain protection, insurance
+      cover, and access to welfare and grievance support. Registration requires the job
+      offer/contract, passport, NIC, a pre-departure training certificate for relevant
+      categories, and the prescribed fee. Registered migrant workers and their families
+      can access insurance claims and support services. Verify current requirements and
+      approved agencies on the SLBFE website.
+
+  - service: gn_certificate
+    title: Residence & Character Certificates (Grama Niladhari)
+    source_url: https://www.gov.lk/
+    text: |
+      Grama Niladhari (GN) Certificates. Your area Grama Niladhari issues certificates
+      of residence, character, and income, and certifies various applications. These are
+      commonly needed for jobs, school admissions, bank accounts, and other government
+      services. You visit the GN of your division with your NIC and supporting documents;
+      some certificates are countersigned by the Divisional Secretariat. There is usually
+      no or only a nominal fee. Confirm your GN division and office hours locally.
+
+  - service: name_change
+    title: Name & NIC Detail Amendments
+    source_url: https://www.drp.gov.lk/
+    text: |
+      Amending Name or NIC Details (Department for Registration of Persons). To correct
+      or change a name, address, or other particulars on the National Identity Card, you
+      submit an amendment application through the Grama Niladhari and Divisional
+      Secretariat with certified supporting documents (such as a corrected birth
+      certificate, marriage certificate, or court order, depending on the change). The
+      Department issues an amended card. Legal name changes may require a deed poll or
+      court process. Confirm the supporting documents needed for your specific change.
+
+  - service: vehicle_registration
+    title: Online Revenue Licence (eRL) Renewal
+    source_url: https://dmt.gov.lk/
+    text: |
+      Online Revenue Licence (eRL). The annual vehicle revenue licence can be renewed
+      online through provincial eRL portals for eligible vehicles, or in person at
+      provincial motor traffic / divisional secretariat counters. You need the vehicle's
+      registration details, a valid insurance certificate, and (for certain vehicles) a
+      valid fitness/emission certificate. Arrears and fines may apply for late renewal.
+      Payment is by card or approved channels and the licence is issued for display.
+      Confirm your province's eRL portal and accepted documents.
+
+  - service: attestation
+    title: Document Attestation & Legalization (Consular)
+    source_url: https://www.mfa.gov.lk/
+    text: |
+      Document Attestation (Ministry of Foreign Affairs – Consular Division). Sri Lankan
+      public documents (educational certificates, birth/marriage certificates, commercial
+      papers) used abroad are authenticated by the Consular Division before legalization
+      by the destination country's mission. Documents are usually first attested by the
+      issuing authority or a translator where needed. Submit the originals, photocopies,
+      your NIC/passport, and the prescribed fee in person or via approved channels. Confirm
+      the attestation chain required by the destination country.
+
+  - service: pensions
+    title: Widows', Orphans' & Disability Pensions
+    source_url: https://www.pensions.gov.lk/
+    text: |
+      Survivor and Disability Pensions (Department of Pensions). Eligible widows, widowers,
+      orphans, and dependents of deceased public servants may receive Widows' & Orphans'
+      Pension (W&OP) benefits, and disabled pensioners may receive additional support.
+      Claims require the pensioner's details, the death certificate, marriage/birth
+      certificates establishing the relationship, NIC, and bank details. Apply through the
+      relevant pensions office or Divisional Secretariat. Confirm current eligibility,
+      forms, and revisions with the Department of Pensions.
+
+  - service: land_deed
+    title: Land Title Registration (Bim Saviya) & Surveys
+    source_url: https://www.landtitle.gov.lk/
+    text: |
+      Title Registration (Bim Saviya) and Surveys. Under the title-registration programme,
+      land parcels are surveyed and a state-guaranteed title certificate is issued, moving
+      from the older deeds system. A licensed surveyor prepares the survey plan, and the
+      Land Registry / Title Settlement office processes the title. For any transfer, you
+      typically need the existing deed or title, a survey plan, identity documents, and
+      payment of stamp duty and fees. Inherited land also needs the death certificate and
+      proof of heirship. Confirm whether your area is under Bim Saviya.
+
+  - service: legal_aid
+    title: Free Legal Aid & Assistance
+    source_url: https://www.legalaid.gov.lk/
+    text: |
+      Legal Aid Commission. Citizens who cannot afford a lawyer can seek free legal advice
+      and representation from the Legal Aid Commission's island-wide centres for civil,
+      criminal, family, labour, and human-rights matters, subject to a means assessment.
+      Bring your NIC and any documents related to your case. Services include legal advice,
+      mediation, and representation in eligible cases. Find your nearest centre and confirm
+      eligibility on the Legal Aid Commission website.
+
+  - service: senior_citizen
+    title: Senior Citizen ID & Elders' Benefits
+    source_url: https://www.gov.lk/
+    text: |
+      Senior Citizens' Identity Card and Benefits (National Secretariat for Elders). Sri
+      Lankans aged 60 and above can obtain a senior citizens' identity card through the
+      Divisional Secretariat / Elders' committees, which can help access concessions and
+      elder-support services. Applicants provide their NIC, photographs, and the application
+      form. Related supports may include allowances for eligible low-income elders. Confirm
+      current benefits and the application point with your Divisional Secretariat.
+
+  - service: business_registration
+    title: Company Incorporation at the Registrar of Companies
+    source_url: https://eroc.drc.gov.lk/
+    text: |
+      Company Incorporation (Registrar of Companies). To incorporate a private limited
+      company you reserve a unique company name, then file the incorporation application
+      (Form 1), the registered-office notice (Form 18), and consent of directors/secretary
+      (Form 19), with the articles of association and the prescribed fees — increasingly via
+      the eROC online system. You provide directors' and shareholders' identity details and
+      a registered address. After incorporation you obtain a TIN and any sector licences.
+      Confirm the current forms and fees on the eROC portal.
+
+  - service: marriage_certificate
+    title: Registering a Marriage (General, Kandyan, Muslim)
+    source_url: https://www.rgd.gov.lk/
+    text: |
+      Registering a Marriage (Registrar General's Department). Marriages are registered
+      under the General Marriages law, or under Kandyan or Muslim law where applicable, each
+      with its own registrar. The couple give notice to the registrar in advance, provide
+      identity documents and birth certificates, and (where relevant) proof that any earlier
+      marriage has ended (divorce decree or death certificate). The marriage is solemnized
+      and registered, and certified copies are issued. Confirm the notice period and required
+      documents with the registrar of the relevant division.

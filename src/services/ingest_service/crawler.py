@@ -64,7 +64,7 @@ def _extract(html: str, url: str) -> tuple[str, str]:
 
 
 async def fetch_url(url: str, client: httpx.AsyncClient) -> CrawledDoc | None:
-    import datetime
+    from datetime import UTC, datetime
 
     try:
         resp = await client.get(url, headers=_HEADERS, follow_redirects=True, timeout=30)
@@ -80,7 +80,7 @@ async def fetch_url(url: str, client: httpx.AsyncClient) -> CrawledDoc | None:
         url=url,
         title=title or url,
         text=text,
-        fetched_at=datetime.datetime.utcnow().isoformat() + "Z",
+        fetched_at=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
     )
 
 

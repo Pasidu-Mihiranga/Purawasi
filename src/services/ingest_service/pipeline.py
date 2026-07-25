@@ -9,6 +9,8 @@ verification node can cite official-vs-community sources.
 
 from __future__ import annotations
 
+import uuid
+
 from src.infrastructure.config import settings
 from src.infrastructure.db.qdrant import get_qdrant
 from src.infrastructure.llm.embeddings import get_kb_embedder
@@ -35,6 +37,7 @@ def ingest_documents(
 
     texts: list[str] = []
     payloads: list[dict] = []
+    ids: list[str] = []
 
     for doc in docs:
         base_md = {
@@ -51,13 +54,17 @@ def ingest_documents(
             masked = mask_pii(chunk.text)  # never embed raw PII
             texts.append(masked.text)
             payloads.append({**chunk.metadata, "text": masked.text})
+            # Deterministic id from source + content so re-seeding/re-ingesting the
+            # same document upserts in place instead of creating duplicate points.
+            key = f"{source}|{service}|{doc.url}|{chunk.metadata.get('section_title', '')}|{masked.text}"
+            ids.append(str(uuid.uuid5(uuid.NAMESPACE_URL, key)))
 
     if not texts:
         log.warning("No chunks produced for ingestion")
         return 0
 
     vectors = embedder.embed_documents(texts)
-    qdrant.upsert(settings.qdrant_kb_collection, vectors, payloads)
+    qdrant.upsert(settings.qdrant_kb_collection, vectors, payloads, ids=ids)
     log.info(f"Ingested {len(texts)} chunks for service='{service}' source='{source}'")
     return len(texts)
 
@@ -70,12 +77,12 @@ def ingest_text(
     **md,
 ) -> int:
     """Ingest a single raw text blob (used by enrichment promotion)."""
-    import datetime
+    from datetime import UTC, datetime
 
     doc = CrawledDoc(
         url=source_url,
         title=title,
         text=text,
-        fetched_at=datetime.datetime.utcnow().isoformat() + "Z",
+        fetched_at=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
     )
     return ingest_documents([doc], service=service, **md)
