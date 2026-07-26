@@ -61,18 +61,30 @@ export function setRunning(key: string, on: boolean) {
   notify();
 }
 
-/** Move live state when the backend assigns a real session id mid-stream. */
+/** Move live state when the backend assigns a real session id mid-stream.
+ *
+ * The source (draft) entry is intentionally kept, not deleted: the component is
+ * still keyed on the draft id until the parent re-renders with the new session
+ * id, and deleting here produced a one-frame empty render (the chat appeared to
+ * vanish, then everything popped back). `resetDraft` clears it when the user
+ * actually starts a new conversation. */
 export function migrateSession(fromKey: string, toKey: string) {
   if (fromKey === toKey) return;
   const from = cache.get(fromKey);
   if (from) {
-    cache.set(toKey, { ...from, loaded: true });
-    cache.delete(fromKey);
+    cache.set(toKey, { messages: [...from.messages], loaded: true });
   }
   if (running.has(fromKey)) {
     running.delete(fromKey);
     running.add(toKey);
   }
+  notify();
+}
+
+/** Clear the draft slot when starting a brand-new conversation. */
+export function resetDraft() {
+  cache.delete(DRAFT_SESSION);
+  running.delete(DRAFT_SESSION);
   notify();
 }
 

@@ -17,7 +17,7 @@ export function LanguageSwitcher({
 }) {
   const { i18n } = useTranslation();
   return (
-    <div className="inline-flex rounded-2xl bg-base p-1 shadow-neu-inset">
+    <div className="inline-flex shrink-0 rounded-2xl bg-base p-0.5 shadow-neu-inset sm:p-1">
       {LANGS.map((l) => (
         <button
           key={l.code}
@@ -26,8 +26,12 @@ export function LanguageSwitcher({
             i18n.changeLanguage(l.code);
             localStorage.setItem("purawasi_lang", l.code);
           }}
+          aria-pressed={value === l.code}
+          aria-label={`Switch language to ${l.label}`}
           className={cn(
-            "rounded-xl px-3 py-1.5 text-sm font-display font-semibold transition-all duration-300",
+            // Tighter horizontal padding on phones: three language chips plus the
+            // other header controls overflowed a 360px viewport.
+            "min-h-[40px] rounded-xl px-2 py-1.5 font-display text-xs font-semibold transition-all duration-300 sm:px-3 sm:text-sm",
             value === l.code ? "bg-base text-accent shadow-neu-sm" : "text-muted",
           )}
         >
