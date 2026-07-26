@@ -4,10 +4,12 @@ synthesis path so the UI renders identically."""
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 
 from src.agents.prompts import DIRECT_PROMPT, REDIRECT_PROMPT
 from src.agents.state import GraphState
+from src.infrastructure.config import settings
 from src.infrastructure.log import get_logger
 
 log = get_logger(__name__)
@@ -66,8 +68,16 @@ async def answer_smalltalk(state: GraphState) -> AsyncIterator[str]:
     if gen is None:
         yield _FALLBACK_SMALLTALK.get(state.language, _FALLBACK_SMALLTALK["en"])
         return
-    async for tok in gen:
-        yield tok
+    produced = False
+    try:
+        async with asyncio.timeout(settings.model_call_timeout_seconds):
+            async for tok in gen:
+                produced = True
+                yield tok
+    except Exception as exc:
+        log.debug(f"smalltalk LLM timed out or failed: {exc}")
+    if not produced:
+        yield _FALLBACK_SMALLTALK.get(state.language, _FALLBACK_SMALLTALK["en"])
 
 
 async def answer_redirect(state: GraphState) -> AsyncIterator[str]:
@@ -76,5 +86,13 @@ async def answer_redirect(state: GraphState) -> AsyncIterator[str]:
     if gen is None:
         yield _FALLBACK_REDIRECT.get(state.language, _FALLBACK_REDIRECT["en"])
         return
-    async for tok in gen:
-        yield tok
+    produced = False
+    try:
+        async with asyncio.timeout(settings.model_call_timeout_seconds):
+            async for tok in gen:
+                produced = True
+                yield tok
+    except Exception as exc:
+        log.debug(f"redirect LLM timed out or failed: {exc}")
+    if not produced:
+        yield _FALLBACK_REDIRECT.get(state.language, _FALLBACK_REDIRECT["en"])

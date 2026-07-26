@@ -4,11 +4,13 @@ block, and exposes a streaming synthesis generator."""
 
 from __future__ import annotations
 
+import asyncio
 import re
 from collections.abc import AsyncIterator
 
 from src.agents.prompts import NO_CONTEXT_PROMPT, SYNTHESIS_PROMPT
 from src.agents.state import GraphState
+from src.infrastructure.config import settings
 from src.infrastructure.log import get_logger
 from src.services.chat_service import rag
 from src.services.chat_service.community_reddit import format_reddit, search_reddit
@@ -29,28 +31,55 @@ def _wants_community(message: str) -> bool:
     return any(cue in text for cue in _COMMUNITY_CUES)
 
 
+_TERM_RE = re.compile(r"[a-z඀-෿஀-௿]{3,}")
+# Generic words that don't indicate topical relevance (so they don't inflate overlap).
+_STOPWORDS = frozenset({
+    "the", "and", "for", "you", "your", "how", "what", "where", "can", "need", "want",
+    "apply", "get", "with", "from", "this", "that", "are", "any", "about", "please",
+    "sri", "lanka", "lankan", "government", "service", "services", "document", "documents",
+})
+
+
+def _kb_relevance(query: str, chunks: list) -> float:
+    """Fraction of meaningful query terms present in the top retrieved chunk.
+
+    RRF fuses ranks and normalizes the top score to ~1.0, so the fused score can't
+    tell an on-topic match from a nearest-but-wrong one. A cheap lexical-overlap
+    check on the best chunk catches the off-topic case (e.g. 'driving licence'
+    matching a passport doc) so we can fall back to web/community."""
+    if not chunks:
+        return 0.0
+    q_terms = {t for t in _TERM_RE.findall((query or "").lower()) if t not in _STOPWORDS}
+    if not q_terms:
+        return 1.0  # nothing distinctive to judge — trust retrieval
+    top = (chunks[0].text or "").lower()
+    return sum(1 for t in q_terms if t in top) / len(q_terms)
+
+
 def gather_context(state: GraphState) -> None:
     """Populate state.context and state.sources from RAG (+ web + community)."""
     service = state.routes[0].service if state.routes else None
     district = state.meta.get("district")
-    chunks = rag.retrieve(
-        state.retrieval_query or state.message,
-        service=service,
-        district=district,
-    )
+    query = state.retrieval_query or state.message
+    chunks = rag.retrieve(query, service=service, district=district)
     context = rag.format_context(chunks)
     sources = [c.citation() for c in chunks]
 
-    # If KB retrieval is weak, augment with web research for freshness.
-    if len(chunks) < 2:
-        web = search(state.retrieval_query or state.message)
+    # KB is "weak" when it returned little, or when the best match shares almost no
+    # terms with the query (a nearest-but-wrong hit for an uncovered service). In
+    # both cases augment with the open web so the citizen isn't given a confidently
+    # wrong official answer for something the KB doesn't actually cover.
+    kb_weak = len(chunks) < 2 or _kb_relevance(query, chunks) < 0.18
+
+    if kb_weak:
+        web = search(query)
         if web:
             context = (context + "\n\n" + format_web(web)).strip()
             sources += [{"source": "web", "source_url": w.url} for w in web]
 
     # Add community (Reddit) advice when the citizen asks for real experiences or
-    # when the KB is thin — kept clearly separated from official guidance.
-    if not state.low_bandwidth and (_wants_community(state.message) or len(chunks) < 2):
+    # when the KB is thin/off-topic — kept clearly separated from official guidance.
+    if not state.low_bandwidth and (_wants_community(state.message) or kb_weak):
         community = search_reddit(state.retrieval_query or state.message)
         if community:
             context = (context + "\n\n" + format_reddit(community)).strip()
@@ -64,9 +93,13 @@ def gather_context(state: GraphState) -> None:
 
 
 def _memory_text(state: GraphState) -> str:
-    if not state.recalled_memory:
-        return "(none)"
-    return "\n".join(f"- {m.get('text', m)}" for m in state.recalled_memory[:5])
+    lines = [f"- {m.get('text', m)}" for m in (state.recalled_memory or [])[:5]]
+    # Answers the citizen gave to earlier follow-up questions ("this is a
+    # renewal", "it was lost"). Without these the question was pointless.
+    slots = state.meta.get("slots") or {}
+    for name, value in sorted(slots.items()):
+        lines.append(f"- {name.replace('_', ' ')}: {value.replace('_', ' ')}")
+    return "\n".join(lines) if lines else "(none)"
 
 
 async def synthesize(state: GraphState) -> AsyncIterator[str]:
@@ -84,45 +117,61 @@ async def synthesize(state: GraphState) -> AsyncIterator[str]:
     else:
         prompt = NO_CONTEXT_PROMPT.format(language=state.language, message=state.message)
 
-    llm = _get_synth_llm()
-    if llm is None:
-        async for tok in _fallback_stream(state, has_context):
-            yield tok
-        return
+    from langchain_core.messages import HumanMessage
 
-    try:
-        from langchain_core.messages import HumanMessage
-
-        async for chunk in llm.astream([HumanMessage(content=prompt)], stream_usage=True):
-            text = getattr(chunk, "content", "") or ""
-            if text:
-                yield text
-            # Capture real provider token usage when present (last chunk usually
-            # carries it) so cost metrics aren't just a char/4 estimate.
-            usage = getattr(chunk, "usage_metadata", None)
-            if usage:
-                state.meta["usage"] = {
-                    "input_tokens": usage.get("input_tokens", 0),
-                    "output_tokens": usage.get("output_tokens", 0),
-                }
-    except Exception as exc:
-        log.warning(f"Synthesis streaming failed ({exc}); using fallback")
-        async for tok in _fallback_stream(state, has_context):
-            yield tok
-
-
-def _get_synth_llm():
-    try:
-        from src.infrastructure.llm.provider import get_chat_llm
-
-        return get_chat_llm()
-    except Exception:
+    # Fail over across providers before ever resorting to the canned template, so a
+    # bad/rotated key on the primary (e.g. Gemini 401) doesn't silently degrade
+    # every answer to "see the checklist below". Only the message body is yielded;
+    # NOTE: never pass stream_usage=True — Gemini's client rejects it.
+    produced = False
+    for get_llm in _SYNTH_LLMS:
         try:
-            from src.infrastructure.llm.provider import get_fast_chat_llm
-
-            return get_fast_chat_llm()
+            llm = get_llm()
         except Exception:
-            return None
+            continue
+        if llm is None:
+            continue
+        try:
+            async with asyncio.timeout(settings.model_call_timeout_seconds):
+                async for chunk in llm.astream([HumanMessage(content=prompt)]):
+                    text = getattr(chunk, "content", "") or ""
+                    if text:
+                        produced = True
+                        yield text
+                    usage = getattr(chunk, "usage_metadata", None)
+                    if usage:
+                        state.meta["usage"] = {
+                            "input_tokens": usage.get("input_tokens", 0),
+                            "output_tokens": usage.get("output_tokens", 0),
+                        }
+            if produced:
+                return
+        except Exception as exc:
+            if produced:
+                # Already streamed part of an answer — don't restart on another LLM.
+                return
+            log.warning(f"Synthesis via {getattr(get_llm, '__name__', '?')} failed ({exc}); trying next")
+            continue
+
+    # Every provider failed — last-resort templated answer.
+    async for tok in _fallback_stream(state, has_context):
+        yield tok
+
+
+def _primary_llm():
+    from src.infrastructure.llm.provider import get_chat_llm
+
+    return get_chat_llm()
+
+
+def _fast_llm():
+    from src.infrastructure.llm.provider import get_fast_chat_llm
+
+    return get_fast_chat_llm()
+
+
+# Ordered provider chain for synthesis: primary (Gemini) → fast (Groq/OpenRouter).
+_SYNTH_LLMS = (_primary_llm, _fast_llm)
 
 
 # Localized fallback copy so a non-English query never gets an English fallback
