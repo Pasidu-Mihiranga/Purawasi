@@ -6,6 +6,7 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 
 from src.agents.orchestrator import run_chat_stream
 from src.agents.state import GraphState
@@ -15,6 +16,7 @@ from src.api.sessions import bump_turns, ensure_session
 from src.infrastructure.db.store import get_store, now_ts
 from src.infrastructure.log import get_logger
 from src.infrastructure.security.rbac import Role
+from src.infrastructure.security.session_auth import mint_token
 
 router = APIRouter(tags=["chat"])
 log = get_logger(__name__)
@@ -28,10 +30,15 @@ def _sse(data: dict) -> str:
 
 @router.post("/chat")
 async def chat(req: ChatRequest, identity: Identity = Depends(get_identity)):
-    # Bind the turn to the authenticated user when a token is present; fall back to
-    # the body user_id only for unauthenticated guests (continuity).
-    caller = identity.user_id if identity.authenticated else (req.user_id or identity.user_id)
-    user_id, session_id = await ensure_session(caller, req.session_id, kind="text")
+    # Identity comes only from a verified token. A caller without one is a brand
+    # new anonymous visitor: give them a fresh guest id plus a signed token so the
+    # browser keeps its own history, and nobody else can name their way into it by
+    # putting a user_id in the request body.
+    caller = identity.user_id if identity.authenticated else None
+    user_id, session_id = await ensure_session(
+        caller, req.session_id if caller else None, kind="text"
+    )
+    minted_token = None if caller else mint_token(user_id, "guest")
     store = get_store()
     await store.insert(
         TURNS_TABLE,
@@ -49,16 +56,10 @@ async def chat(req: ChatRequest, identity: Identity = Depends(get_identity)):
     if req.district:
         state.meta["district"] = req.district
 
-    async def event_gen():
-        yield _sse({"type": "meta", "session_id": session_id, "user_id": user_id})
-        try:
-            async for event in run_chat_stream(state):
-                yield _sse(event)
-        except Exception as exc:  # pragma: no cover
-            log.exception("chat stream failed")
-            yield _sse({"type": "error", "message": str(exc)})
-            return
-        # persist assistant turn + bump session
+    async def _persist_assistant():
+        """Save the assistant turn, bump the session, and autotitle. Runs as a
+        detached task so it completes even if the browser closes the SSE stream
+        (otherwise the answer was never saved and the chat looked empty on reload)."""
         await store.insert(
             TURNS_TABLE,
             {"session_id": session_id, "user_id": user_id, "role": "assistant",
@@ -82,9 +83,37 @@ async def chat(req: ChatRequest, identity: Identity = Depends(get_identity)):
             from src.infrastructure.tasks import spawn
             from src.services.chat_service.titler import maybe_autotitle
 
+            # Autotitle is non-critical; let it run detached.
             spawn(maybe_autotitle(session_id, count), name="autotitle")
         except Exception:
             pass
+
+    async def event_gen():
+        meta = {"type": "meta", "session_id": session_id, "user_id": user_id}
+        # Hand the fresh guest their token so the next request proves the same
+        # identity — this is what keeps an anonymous visitor's history their own.
+        if minted_token:
+            meta["token"] = minted_token
+        yield _sse(meta)
+        persisted = False
+        try:
+            async for event in run_chat_stream(state):
+                # Persist the answer SYNCHRONOUSLY just before forwarding "done".
+                # The client is still waiting for done at this point, so it cannot
+                # disconnect first — this is what makes the save reliable (a detached
+                # task raced with connection teardown and was sometimes dropped).
+                if event.get("type") == "done" and not persisted:
+                    persisted = True
+                    await _persist_assistant()
+                yield _sse(event)
+        except Exception as exc:  # pragma: no cover
+            log.exception("chat stream failed")
+            yield _sse({"type": "error", "message": str(exc)})
+            if not persisted and state.answer:
+                await _persist_assistant()
+            return
+        if not persisted:
+            await _persist_assistant()
 
     return StreamingResponse(
         event_gen(),
@@ -93,10 +122,54 @@ async def chat(req: ChatRequest, identity: Identity = Depends(get_identity)):
     )
 
 
+class FollowUpAnswer(BaseModel):
+    session_id: str
+    follow_up_id: str = Field(max_length=64)
+    # Omit `value` (or send null) to decline; the question is then never re-asked.
+    value: str | None = Field(default=None, max_length=60)
+
+
+@router.post("/chat/followup")
+async def answer_followup(
+    body: FollowUpAnswer, identity: Identity = Depends(get_identity)
+):
+    """Record the citizen's answer to a follow-up question, or their decline."""
+    from src.agents.followup import get as get_followup
+    from src.agents.slots import mark_skipped, set_slot
+
+    if not identity.user_id:
+        raise HTTPException(401, "Identify first.")
+    session = await get_store().get("chat_sessions", body.session_id)
+    if session is None:
+        raise HTTPException(404, "Session not found.")
+    # Ownership: a follow-up answer writes durable personal state.
+    is_staff = identity.role in (Role.OFFICER, Role.ADMIN)
+    if not is_staff and session.get("user_id") != identity.user_id:
+        raise HTTPException(403, "You do not have access to this session.")
+
+    spec = get_followup(body.follow_up_id)
+    if spec is None:
+        raise HTTPException(404, "Unknown follow-up.")
+
+    if body.value is None:
+        await mark_skipped(body.session_id, body.follow_up_id)
+        return {"recorded": False, "skipped": True}
+
+    if not await set_slot(identity.user_id, body.session_id, spec.slot, body.value):
+        raise HTTPException(400, f"Invalid value for {spec.slot}.")
+    return {"recorded": True, "skipped": False, "slot": spec.slot, "value": body.value}
+
+
 @router.post("/chat/reset")
-async def reset(req: ChatRequest):
-    user_id, session_id = await ensure_session(req.user_id, None, kind="text")
-    return {"user_id": user_id, "session_id": session_id}
+async def reset(req: ChatRequest, identity: Identity = Depends(get_identity)):
+    """Start a fresh conversation for the caller. An unverified body ``user_id``
+    is ignored — otherwise anyone could open a conversation as someone else."""
+    caller = identity.user_id if identity.authenticated else None
+    user_id, session_id = await ensure_session(caller, None, kind="text")
+    out = {"user_id": user_id, "session_id": session_id}
+    if not caller:
+        out["token"] = mint_token(user_id, "guest")
+    return out
 
 
 @router.get("/sessions/{session_id}/turns")
