@@ -47,10 +47,9 @@ def test_tamil_service_answer_in_tamil(client):
 
 
 def test_singlish_service_answer_stays_romanized(client):
-    events, answer = stream_chat(
+    _events, answer = stream_chat(
         client, "passport eka renew karanne kohomada", language="auto"
     )
-    done = _done(events)
     # Detected as romanized Sinhala and mirrored back in Latin (no native script).
     assert answer.strip()
     assert not _has(answer, SINHALA), f"singlish must stay romanized: {answer[:120]}"
