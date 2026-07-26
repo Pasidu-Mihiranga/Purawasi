@@ -5,6 +5,7 @@ import os
 # so the suite never connects to the real database. (Env vars take precedence over
 # the .env file in pydantic-settings.)
 os.environ["DATABASE_URL"] = ""
+os.environ["LOCAL_STORE_PATH"] = ""  # pure in-memory store — never touch the dev file
 os.environ["DEMO_MODE"] = "false"
 os.environ["APP_ENV"] = "test"
 os.environ.setdefault("JWT_SECRET", "test-secret-not-for-production-use-only")
@@ -41,7 +42,17 @@ def admin_auth_headers():
     return {"Authorization": f"Bearer {create_token('admin')}"}
 
 
-def stream_chat(client, message, user_id=None, session_id=None, language="auto"):
+def new_guest(client):
+    """Bootstrap a guest and return (user_id, auth headers).
+
+    Identity is proven with the signed token — a bare user_id in the body or an
+    X-User-Id header names nobody, which is what keeps anonymous chats private.
+    """
+    data = client.post("/citizens/guest").json()
+    return data["user_id"], {"Authorization": f"Bearer {data['token']}"}
+
+
+def stream_chat(client, message, user_id=None, session_id=None, language="auto", headers=None):
     """Helper: run a chat turn and collect the streamed events."""
     body = {"message": message, "language": language}
     if user_id:
@@ -50,7 +61,7 @@ def stream_chat(client, message, user_id=None, session_id=None, language="auto")
         body["session_id"] = session_id
     events = []
     answer = ""
-    with client.stream("POST", "/chat", json=body) as r:
+    with client.stream("POST", "/chat", json=body, headers=headers) as r:
         for line in r.iter_lines():
             if line.startswith("data:"):
                 d = json.loads(line[5:])
