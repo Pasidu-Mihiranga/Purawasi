@@ -1,10 +1,41 @@
+import { useEffect, useState } from "react";
 import { BadgeCheck, Globe, Users } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { translateText } from "@/lib/api";
 import { RouteBar, ThinkingChecklist } from "./ThinkingStages";
 import { BlockRenderer } from "./blocks";
 import { FormattedAnswer } from "./FormattedAnswer";
 import { FlowChart, stepsFromText } from "./FlowChart";
 import type { Message } from "./types";
+
+const LANG_LABEL: Record<string, string> = { si: "Sinhala", ta: "Tamil", en: "English" };
+
+/** Translate finished assistant answers when the page translate toggle is on. */
+function useTranslatedContent(
+  content: string,
+  streaming: boolean | undefined,
+  translateTo: string | null | undefined,
+): { text: string; translating: boolean } {
+  const [text, setText] = useState(content);
+  const [translating, setTranslating] = useState(false);
+
+  useEffect(() => {
+    if (!translateTo || streaming || !content) {
+      setText(content);
+      return;
+    }
+    let alive = true;
+    setTranslating(true);
+    translateText(content, translateTo)
+      .then((t) => alive && setText(t))
+      .finally(() => alive && setTranslating(false));
+    return () => {
+      alive = false;
+    };
+  }, [content, streaming, translateTo]);
+
+  return { text, translating };
+}
 
 // Reference styling per source kind — clearly separates official gov sources
 // from web (Tavily) and community (Reddit) advice.
@@ -23,10 +54,22 @@ function domainOf(url?: string): string {
   }
 }
 
-export function MessageBubble({ message }: { message: Message }) {
+export function MessageBubble({
+  message,
+  translateTo,
+}: {
+  message: Message;
+  translateTo?: string | null;
+}) {
   const isUser = message.role === "user";
   const hasFlowBlock = message.blocks?.some((b) => b.kind === "flow");
   const textSteps = !hasFlowBlock && !message.streaming ? stepsFromText(message.content) : [];
+  // Only translate finished assistant answers (not the user's own messages).
+  const { text: displayText, translating } = useTranslatedContent(
+    message.content,
+    message.streaming,
+    isUser ? null : translateTo,
+  );
 
   return (
     <div className={cn("flex animate-fade-in-up px-0.5", isUser ? "justify-end" : "justify-start")}>
@@ -49,7 +92,13 @@ export function MessageBubble({ message }: { message: Message }) {
               {message.streaming && message.stages && message.stages.length > 0 && (
                 <ThinkingChecklist stages={message.stages} inline />
               )}
-              <FormattedAnswer text={message.content} />
+              <FormattedAnswer text={displayText} />
+              {!isUser && translateTo && !message.streaming && (
+                <p className="mt-1.5 flex items-center gap-1 text-[10px] text-muted">
+                  <Globe className="h-3 w-3" />
+                  {translating ? "Translating…" : `Translated to ${LANG_LABEL[translateTo] ?? translateTo}`}
+                </p>
+              )}
             </>
           ) : message.streaming ? (
             message.stages && message.stages.length > 0 ? (
@@ -82,24 +131,33 @@ export function MessageBubble({ message }: { message: Message }) {
                   : kind === "web"
                     ? domainOf(s.source_url) || "Web result"
                     : s.section_title || "Citizens' experience (Reddit)";
-                return (
-                  <a
-                    key={i}
-                    href={s.source_url || "#"}
-                    target="_blank"
-                    rel="noreferrer"
-                    title={`${meta.tag} — ${label}`}
-                    className={cn(
-                      "flex items-center gap-1 rounded-xl px-2 py-1 text-[11px] sm:text-xs shadow-neu-inset-sm transition-all hover:shadow-neu-sm",
-                      meta.color,
-                    )}
-                  >
+                // Only link out for a real http(s) URL. A bare "#" href navigated
+                // the SPA to /# and wiped the conversation, so URL-less refs render
+                // as a non-clickable chip instead.
+                const href = /^https?:\/\//i.test(s.source_url || "") ? s.source_url : null;
+                const cls = cn(
+                  "flex items-center gap-1 rounded-xl px-2 py-1 text-[11px] sm:text-xs shadow-neu-inset-sm transition-all",
+                  href ? "hover:shadow-neu-sm" : "cursor-default",
+                  meta.color,
+                );
+                const inner = (
+                  <>
                     <Icon className="h-3 w-3 shrink-0" />
                     <span className="rounded bg-base px-1 text-[9px] font-bold uppercase opacity-80">
                       {meta.tag}
                     </span>
                     <span className="truncate max-w-[140px] sm:max-w-none">{label}</span>
+                  </>
+                );
+                return href ? (
+                  <a key={i} href={href} target="_blank" rel="noreferrer"
+                     title={`${meta.tag} — ${label}`} className={cls}>
+                    {inner}
                   </a>
+                ) : (
+                  <span key={i} title={`${meta.tag} — ${label}`} className={cls}>
+                    {inner}
+                  </span>
                 );
               })}
             </div>

@@ -1,10 +1,23 @@
 import { useState } from "react";
-import { Bell, Building2, CalendarClock, CheckCircle2, Circle, MapPin, Route, Users } from "lucide-react";
+import {
+  AlertTriangle,
+  Bell,
+  Building2,
+  CalendarClock,
+  CheckCircle2,
+  Circle,
+  MapPin,
+  Route,
+  Users,
+  X,
+} from "lucide-react";
+import { answerFollowUp } from "@/lib/api";
 import { scheduleReminder } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
 import { dedupeOffices } from "@/lib/services";
+import { instantiateChecklist } from "@/lib/tasks";
 import { FlowChart } from "./FlowChart";
-import type { Block } from "./types";
+import type { Block, FollowUpQuestionData, VisitPlanData } from "./types";
 
 interface ChecklistItem {
   label: string;
@@ -19,12 +32,42 @@ interface Office {
 }
 
 function ChecklistBlock({ data }: { data: { service?: string; items: ChecklistItem[] } }) {
+  const [saving, setSaving] = useState(false);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
   if (!data.items?.length) return null;
+
+  async function saveTasks() {
+    if (!data.service) return;
+    setSaving(true);
+    setSavedMessage(null);
+    try {
+      const created = await instantiateChecklist(data.service);
+      setSavedMessage(created.length ? `${created.length} tasks added to Action Center.` : "Already in Action Center.");
+      window.dispatchEvent(new CustomEvent("purawasi:tasks-updated"));
+    } catch {
+      setSavedMessage("Start a guest session before saving tasks.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="rounded-2xl bg-base p-4 shadow-neu-inset-sm space-y-2 animate-fade-in-up">
-      <div className="flex items-center gap-2 text-sm font-display font-bold text-foreground">
-        <CheckCircle2 className="h-4 w-4 text-accent" />
-        Checklist{data.service ? ` · ${data.service}` : ""}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-sm font-display font-bold text-foreground">
+          <CheckCircle2 className="h-4 w-4 text-accent" />
+          Checklist{data.service ? ` · ${data.service}` : ""}
+        </div>
+        {data.service && (
+          <button
+            type="button"
+            onClick={saveTasks}
+            disabled={saving}
+            className="rounded-xl px-3 py-2 text-xs font-semibold text-accent shadow-neu-sm transition-all hover:shadow-neu disabled:opacity-50"
+          >
+            {saving ? "Saving…" : "Add to my tasks"}
+          </button>
+        )}
       </div>
       <ul className="space-y-1.5">
         {data.items.map((it, i) => {
@@ -45,6 +88,7 @@ function ChecklistBlock({ data }: { data: { service?: string; items: ChecklistIt
           );
         })}
       </ul>
+      {savedMessage && <p className="text-xs font-semibold text-accent-secondary">{savedMessage}</p>}
     </div>
   );
 }
@@ -159,6 +203,205 @@ function ScheduleBlock({
   );
 }
 
+/** Label + tone for where a timing number came from. Never says "official"
+ *  for a seeded prior — see config/service_operations.yaml. */
+function provenanceLabel(data: VisitPlanData): { text: string; tone: string } {
+  if (data.provenance === "official") {
+    return { text: "Official department data", tone: "text-accent-secondary" };
+  }
+  if (data.provenance === "community_observed") {
+    return { text: `Based on ${data.sample_size} citizen reports`, tone: "text-accent-secondary" };
+  }
+  return { text: "Planning estimate — not measured data", tone: "text-muted" };
+}
+
+function VisitPlanBlock({ data }: { data: VisitPlanData }) {
+  if (!data?.available) return null;
+  const best = data.recommended_days?.[0];
+  const provenance = provenanceLabel(data);
+
+  return (
+    <div className="rounded-2xl bg-base p-4 shadow-neu-inset-sm space-y-3 animate-fade-in-up">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-sm font-display font-bold text-foreground">
+          <CalendarClock className="h-4 w-4 text-accent" />
+          When to go
+        </div>
+        <span className={cn("text-[10px] font-semibold", provenance.tone)}>{provenance.text}</span>
+      </div>
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        {best && (
+          <div className="rounded-xl bg-base p-3 shadow-neu-sm">
+            <p className="text-[11px] text-muted">Quietest day soon</p>
+            <p className="text-sm font-bold text-accent">{best.weekday}</p>
+            <p className="text-xs text-muted">{best.day}</p>
+          </div>
+        )}
+        {data.arrive_by && (
+          <div className="rounded-xl bg-base p-3 shadow-neu-sm">
+            <p className="text-[11px] text-muted">Try to arrive by</p>
+            <p className="text-sm font-bold text-accent">{data.arrive_by}</p>
+            {data.token_cutoff && (
+              <p className="text-xs text-muted">Tokens stop ~{data.token_cutoff}</p>
+            )}
+          </div>
+        )}
+        {data.expected_on_site_minutes && (
+          <div className="rounded-xl bg-base p-3 shadow-neu-sm">
+            <p className="text-[11px] text-muted">Likely time at the office</p>
+            <p className="text-sm font-bold text-foreground">
+              {data.expected_on_site_minutes[0]}–{data.expected_on_site_minutes[1]} min
+            </p>
+          </div>
+        )}
+        {data.expected_total_days && (
+          <div className="rounded-xl bg-base p-3 shadow-neu-sm">
+            <p className="text-[11px] text-muted">Whole process</p>
+            <p className="text-sm font-bold text-foreground">
+              ~{data.expected_total_days[0]}–{data.expected_total_days[1]} days
+            </p>
+            {data.typical_trips > 1 && (
+              <p className="text-xs text-muted">about {data.typical_trips} visits</p>
+            )}
+          </div>
+        )}
+      </div>
+
+      {(data.quietest_weekdays?.length > 0 || data.busiest_weekdays?.length > 0) && (
+        <div className="flex flex-wrap gap-1.5 text-[11px]">
+          {data.quietest_weekdays?.map((d) => (
+            <span key={`q-${d}`} className="rounded-lg px-2 py-0.5 text-accent-secondary shadow-neu-inset-sm">
+              {d} · usually quieter
+            </span>
+          ))}
+          {data.busiest_weekdays?.map((d) => (
+            <span key={`b-${d}`} className="rounded-lg px-2 py-0.5 text-accent shadow-neu-inset-sm">
+              {d} · usually busiest
+            </span>
+          ))}
+        </div>
+      )}
+
+      {data.warnings?.length > 0 && (
+        <ul className="space-y-1">
+          {data.warnings.map((w, i) => (
+            <li key={i} className="flex items-start gap-1.5 text-xs text-muted">
+              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-accent-saffron" />
+              <span className="min-w-0">{w}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {data.online_alternative?.url && (
+        <a
+          href={data.online_alternative.url}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-accent shadow-neu-sm transition-all hover:shadow-neu"
+        >
+          Try the online service
+        </a>
+      )}
+
+      <p className="text-[10px] leading-relaxed text-muted">{data.disclaimer}</p>
+    </div>
+  );
+}
+
+/**
+ * One optional clarifying question, shown as tappable chips. Always dismissible:
+ * the answer above is already complete, so this only offers to sharpen the next
+ * one. Districts have no fixed options, so they take free text.
+ */
+function FollowUpQuestionBlock({ data }: { data: FollowUpQuestionData }) {
+  const [answered, setAnswered] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  const [freeText, setFreeText] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  if (!data?.question || dismissed) return null;
+
+  const sessionId = localStorage.getItem("purawasi_session_id");
+
+  async function send(value: string | null) {
+    if (!sessionId || busy) return;
+    setBusy(true);
+    try {
+      await answerFollowUp(sessionId, data.id, value);
+      if (value === null) setDismissed(true);
+      else setAnswered(value);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (answered) {
+    const label = data.options.find((o) => o.value === answered)?.label ?? answered;
+    return (
+      <p className="px-1 text-xs text-accent-secondary">
+        ✓ Noted: {label}. I'll use that from now on.
+      </p>
+    );
+  }
+
+  return (
+    <div className="rounded-2xl bg-base p-4 shadow-neu-inset-sm space-y-3 animate-fade-in-up">
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 text-sm text-foreground">{data.question}</p>
+        <button
+          type="button"
+          onClick={() => send(null)}
+          aria-label="Dismiss this question"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-xl text-muted shadow-neu-sm hover:text-accent"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      {data.options.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {data.options.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              disabled={busy}
+              onClick={() => send(o.value)}
+              className="min-h-[40px] rounded-xl px-3 py-2 text-xs font-semibold text-accent shadow-neu-sm transition-all hover:shadow-neu disabled:opacity-50"
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <form
+          className="flex flex-wrap gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (freeText.trim()) send(freeText.trim());
+          }}
+        >
+          <input
+            value={freeText}
+            onChange={(e) => setFreeText(e.target.value)}
+            placeholder="Type your district"
+            aria-label={data.question}
+            className="min-h-[40px] min-w-0 flex-1 rounded-xl bg-base px-3 py-2 text-xs text-foreground shadow-neu-inset-sm outline-none"
+          />
+          <button
+            type="submit"
+            disabled={busy || !freeText.trim()}
+            className="min-h-[40px] rounded-xl px-3 py-2 text-xs font-semibold text-accent shadow-neu-sm disabled:opacity-50"
+          >
+            Save
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
 function DocReportBlock({ data }: { data: Record<string, unknown> }) {
   const fields = (data.fields as Record<string, unknown>) || {};
   const quality = (data.quality as Record<string, unknown>) || {};
@@ -175,7 +418,9 @@ function DocReportBlock({ data }: { data: Record<string, unknown> }) {
         </div>
       )}
       {Object.keys(fields).length > 0 && (
-        <table className="w-full text-sm">
+        // Wide OCR values must scroll inside the card, never widen the page.
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[18rem] text-sm">
           <tbody>
             {Object.entries(fields).map(([k, v]) => (
               <tr key={k}>
@@ -185,6 +430,7 @@ function DocReportBlock({ data }: { data: Record<string, unknown> }) {
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   );
@@ -204,6 +450,10 @@ export function BlockRenderer({ blocks }: { blocks?: Block[] }) {
             return <OfficeBlock key={i} data={b.data as never} />;
           case "doc_report":
             return <DocReportBlock key={i} data={b.data as never} />;
+          case "visit_plan":
+            return <VisitPlanBlock key={i} data={b.data as VisitPlanData} />;
+          case "followup_question":
+            return <FollowUpQuestionBlock key={i} data={b.data as FollowUpQuestionData} />;
           case "flow":
             return (
               <FlowChart

@@ -30,10 +30,19 @@ def new_user_id(user_id: str | None) -> str:
 
 
 async def prune_empty_sessions(user_id: str) -> int:
-    """Remove duplicate empty sessions (turn_count=0) for a cleaner sidebar."""
+    """Remove stale empty sessions (turn_count=0) for a cleaner sidebar.
+
+    A 5-minute grace window protects a *just-created* session whose first message
+    is still streaming (its assistant turn — and the turn_count bump — land after
+    the session row exists). Without this, a sidebar refresh fired during the first
+    message pruned the new chat mid-flight, so it never appeared in history."""
     store = get_store()
     rows = await store.list(SESSIONS_TABLE, where={"user_id": user_id})
-    empty = [r for r in rows if (r.get("turn_count") or 0) == 0]
+    cutoff = now_ts() - 300
+    empty = [
+        r for r in rows
+        if (r.get("turn_count") or 0) == 0 and (r.get("created_at") or 0) < cutoff
+    ]
     removed = 0
     for row in empty:
         await store.delete(SESSIONS_TABLE, row["id"])
