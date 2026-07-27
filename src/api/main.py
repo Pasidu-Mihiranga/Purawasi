@@ -13,15 +13,19 @@ from src.api.routers import (
     agents,
     analytics,
     applications,
+    channel_webhooks,
     chat,
     citizens,
     documents,
     enrichment,
     graph,
     health,
+    me,
     memory,
+    preferences,
     scheduling,
     services,
+    tasks,
     utilities,
     voice,
 )
@@ -104,7 +108,7 @@ def create_app() -> FastAPI:
         allow_origins=settings.cors_origin_list,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-User-Id", "X-Request-Id"],
+        allow_headers=["Authorization", "Content-Type", "X-User-Id", "X-Request-Id", "X-Correlation-Id"],
     )
 
     # Per-IP rate limiting on the expensive, abusable endpoints (LLM + OCR), to
@@ -158,9 +162,12 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(citizens.router)
+    app.include_router(channel_webhooks.router)
     app.include_router(chat.router)
     app.include_router(graph.router)
     app.include_router(memory.router)
+    app.include_router(preferences.router)
+    app.include_router(me.router)
     app.include_router(services.router)
     app.include_router(applications.router)
     app.include_router(documents.router)
@@ -169,6 +176,7 @@ def create_app() -> FastAPI:
     app.include_router(utilities.router)
     app.include_router(analytics.router)
     app.include_router(scheduling.router)
+    app.include_router(tasks.router)
     app.include_router(admin.router)
     app.include_router(agents.router)
     return app
