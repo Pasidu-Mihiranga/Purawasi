@@ -94,14 +94,14 @@ export function VoiceSession({
       onSpeechEnd: () => {
         if (runningRef.current) setState("thinking");
       },
-      onResult: async (text) => {
+      onResult: async (stt) => {
         if (!runningRef.current || handlingRef.current) return;
         const epoch = turnEpochRef.current;
         handlingRef.current = true;
         try {
-          if (!text.trim()) {
+          if (!stt.text.trim() || stt.needs_confirmation) {
             setErrorMsg(
-              "Could not hear you clearly. Try again — speak close to the mic in Sinhala, Tamil, or English.",
+              "I’m not confident I heard that correctly. Please speak a little closer to the mic and try again.",
             );
             setState("listening");
             if (runningRef.current) void listenOnceRef.current();
@@ -111,7 +111,7 @@ export function VoiceSession({
 
           if (captureOnly) {
             stopSession();
-            onTranscript!(text.trim());
+          onTranscript!(stt.text.trim());
             onClose();
             return;
           }
@@ -121,7 +121,7 @@ export function VoiceSession({
             onStart: () => runningRef.current && setState("speaking"),
           });
           speechRef.current = queue;
-          const reply = await ask(text, (tok) => {
+          const reply = await ask(stt.text, (tok) => {
             if (!runningRef.current || epoch !== turnEpochRef.current) return;
             queue.push(tok);
           });

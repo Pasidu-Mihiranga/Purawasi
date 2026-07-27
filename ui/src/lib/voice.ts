@@ -1,8 +1,9 @@
 const BASE = import.meta.env.VITE_API_BASE ?? "/api";
+import { keycloakAccessToken } from "./keycloak";
 
 function headers(): HeadersInit {
   const uid = localStorage.getItem("purawasi_user_id");
-  const token = localStorage.getItem("purawasi_token");
+  const token = keycloakAccessToken() ?? localStorage.getItem("purawasi_token");
   return {
     "Content-Type": "application/json",
     ...(uid ? { "X-User-Id": uid } : {}),
@@ -13,7 +14,7 @@ function headers(): HeadersInit {
 // Identity-only headers (no Content-Type) for multipart/FormData requests.
 function authHeaders(): HeadersInit {
   const uid = localStorage.getItem("purawasi_user_id");
-  const token = localStorage.getItem("purawasi_token");
+  const token = keycloakAccessToken() ?? localStorage.getItem("purawasi_token");
   return {
     ...(uid ? { "X-User-Id": uid } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -29,6 +30,16 @@ export function sttLanguage(_uiLang: string): string {
 export function sttUiHint(uiLang: string): string {
   if (uiLang === "si" || uiLang === "ta" || uiLang === "en") return uiLang;
   return "en";
+}
+
+export interface SttResult {
+  text: string;
+  normalized_transcript?: string;
+  detected_language?: string;
+  quality_score?: number;
+  needs_confirmation?: boolean;
+  rejected_reason?: string | null;
+  engine?: string;
 }
 
 /** Strip markdown/URLs so Sinhala TTS reads naturally. */
@@ -283,7 +294,7 @@ export async function recordUntilSilence(
     onStart?: () => void;
     onSpeechEnd?: () => void;
     onVoiceActivity?: (speaking: boolean) => void;
-    onResult: (text: string) => void;
+    onResult: (result: SttResult) => void;
     onError?: (e: unknown) => void;
     silenceMs?: number;
     maxMs?: number;
@@ -355,7 +366,7 @@ export async function recordUntilSilence(
     opts.onSpeechEnd?.();
     const blob = new Blob(parts, { type: recorder.mimeType || "audio/webm" });
     if (!spoke || blob.size < 400) {
-      opts.onResult("");
+      opts.onResult({ text: "", needs_confirmation: true, rejected_reason: "audio_too_short" });
       return;
     }
     try {
@@ -381,11 +392,19 @@ export async function recordUntilSilence(
           /* ignore */
         }
         opts.onError?.(new Error(detail));
-        opts.onResult("");
+        opts.onResult({ text: "", needs_confirmation: true, rejected_reason: "stt_failed" });
         return;
       }
       const data = await res.json();
-      opts.onResult((data?.text ?? "").trim());
+      opts.onResult({
+        text: (data?.text ?? "").trim(),
+        normalized_transcript: data?.normalized_transcript,
+        detected_language: data?.detected_language,
+        quality_score: data?.quality_score,
+        needs_confirmation: data?.needs_confirmation,
+        rejected_reason: data?.rejected_reason,
+        engine: data?.engine,
+      });
     } catch (e) {
       opts.onError?.(e);
     }
