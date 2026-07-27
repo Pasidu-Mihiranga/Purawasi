@@ -11,7 +11,6 @@ import re
 from collections.abc import AsyncIterator, Iterator
 
 from src.infrastructure.log import get_logger
-from src.voice.config import VOICE_CONFIG
 
 log = get_logger(__name__)
 
@@ -81,13 +80,37 @@ def synthesize(text: str, language: str = "en") -> bytes:
         return b""
 
 
+# Per-language voice/rate/pitch are env-tunable so you can pick what sounds most
+# natural. Sinhala defaults to the female neural voice (Thilini) at natural speed —
+# the previous male voice slowed 8% sounded robotic/dragging. Alternatives:
+#   si: si-LK-SameeraNeural (male) · ta: ta-LK-KumarNeural (male)
+_VOICE_ENV = {"si": "SINHALA_TTS_VOICE", "ta": "TAMIL_TTS_VOICE", "en": "ENGLISH_TTS_VOICE"}
+_DEFAULT_VOICES = {
+    "si": "si-LK-ThiliniNeural",
+    "ta": "ta-LK-SaranyaNeural",
+    "en": "en-US-JennyNeural",
+}
+
+
+def _tts_voice(language: str) -> str:
+    import os
+
+    env = _VOICE_ENV.get(language)
+    return (env and os.getenv(env)) or _DEFAULT_VOICES.get(
+        language, _DEFAULT_VOICES["en"]
+    )
+
+
 async def _synthesize_async(text: str, language: str) -> bytes:
+    import os
+
     import edge_tts
 
-    voice = VOICE_CONFIG.tts_voices.get(language, VOICE_CONFIG.tts_voices["en"])
-    # Slightly slower rate helps Sinhala/Tamil clarity on phone speakers.
-    rate = "-8%" if language in ("si", "ta") else "+0%"
-    communicate = edge_tts.Communicate(text, voice, rate=rate)
+    voice = _tts_voice(language)
+    # Natural speed by default (no dragging). Override per deployment if needed.
+    rate = os.getenv("TTS_RATE", "+0%")
+    pitch = os.getenv("TTS_PITCH", "+0Hz")
+    communicate = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
     chunks: list[bytes] = []
     async for chunk in communicate.stream():
         if chunk["type"] == "audio":
