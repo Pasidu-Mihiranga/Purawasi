@@ -20,6 +20,7 @@ from src.api.sessions import bump_turns, ensure_session
 from src.infrastructure.config import settings
 from src.infrastructure.db.store import get_store, now_ts
 from src.infrastructure.log import get_logger
+from src.infrastructure.security.session_auth import mint_token
 from src.voice.adapter import achat_stream_fast
 
 router = APIRouter(prefix="/voice", tags=["voice"])
@@ -68,18 +69,22 @@ async def voice_stt(
     try:
         import asyncio
 
-        from src.voice.stt import transcribe
+        from src.voice.stt import transcribe_detailed
 
         # STT does blocking network/inference I/O — keep it off the event loop.
-        text = await asyncio.to_thread(
-            transcribe, data, lang, audio.content_type or "audio/webm", hint
+        result = await asyncio.to_thread(
+            transcribe_detailed, data, lang, audio.content_type or "audio/webm", hint
         )
     except Exception as exc:  # pragma: no cover
         log.warning(f"STT failed: {exc}")
         raise HTTPException(503, f"Speech recognition failed: {exc}") from exc
-    if not (text or "").strip():
+    if result.rejected_reason == "no_speech_detected":
         raise HTTPException(422, "No speech detected in audio.")
-    return {"text": text.strip(), "language": lang, "ui_language": hint}
+    return {
+        **result.as_dict(),
+        "language": lang,
+        "ui_language": hint,
+    }
 
 
 @router.post("/tts")
@@ -115,9 +120,13 @@ async def voice_ask(req: VoiceAskRequest, identity: Identity = Depends(get_ident
     caller's active session so voice history is retained like text chat.
     """
     text = req.text
+    # Same rule as /chat: only a verified token names the speaker, so a body
+    # user_id can't append to — or read back — someone else's voice history.
+    caller = identity.user_id if identity.authenticated else None
     user_id, session_id = await ensure_session(
-        identity.user_id or req.user_id, req.session_id, kind="text"
+        caller, req.session_id if caller else None, kind="text"
     )
+    minted_token = None if caller else mint_token(user_id, "guest")
     lang = req.language if req.language in {"si", "ta", "en"} else None
 
     store = get_store()
@@ -128,7 +137,10 @@ async def voice_ask(req: VoiceAskRequest, identity: Identity = Depends(get_ident
     )
 
     async def gen():
-        yield f"data: {json.dumps({'type': 'meta', 'session_id': session_id})}\n\n"
+        meta = {"type": "meta", "session_id": session_id, "user_id": user_id}
+        if minted_token:
+            meta["token"] = minted_token
+        yield f"data: {json.dumps(meta)}\n\n"
         parts: list[str] = []
         async for tok in achat_stream_fast(text, user_id, lang):
             parts.append(tok)
