@@ -1,8 +1,9 @@
 const BASE = import.meta.env.VITE_API_BASE ?? "/api";
+import { keycloakAccessToken } from "./keycloak";
 
 function authHeaders(): Record<string, string> {
   const uid = localStorage.getItem("purawasi_user_id");
-  const token = localStorage.getItem("purawasi_token");
+  const token = keycloakAccessToken() ?? localStorage.getItem("purawasi_token");
   return {
     ...(uid ? { "X-User-Id": uid } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),

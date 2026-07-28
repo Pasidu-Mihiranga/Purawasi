@@ -21,6 +21,11 @@ async def upload(
     expected_pages: int | None = Form(default=None),
     identity: Identity = Depends(get_identity),
 ):
+    # Uploaded documents carry PII, so they need a real owner. The old fallback
+    # filed every anonymous upload under a shared "guest" id, which pooled
+    # unrelated visitors' documents into one bucket.
+    if not identity.user_id:
+        raise HTTPException(401, "Identify first.")
     content_type = (file.content_type or "").lower()
     if content_type not in _ALLOWED_TYPES:
         raise HTTPException(415, f"Unsupported file type: {content_type or 'unknown'}.")
@@ -32,7 +37,7 @@ async def upload(
     return await process_document(
         data,
         content_type=content_type,
-        user_id=identity.user_id or "guest",
+        user_id=identity.user_id,
         service=service,
         expected_pages=expected_pages,
     )

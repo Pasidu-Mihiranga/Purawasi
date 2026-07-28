@@ -19,7 +19,11 @@ def _sync_url() -> str:
     if not url:
         raise RuntimeError("DATABASE_URL is not set — cannot run migrations.")
     # Alembic uses a synchronous driver; normalize an async URL if present.
-    return url.replace("postgresql+asyncpg://", "postgresql://", 1)
+    # The runtime image installs psycopg v3; use its synchronous SQLAlchemy
+    # dialect for migrations rather than assuming the uninstalled psycopg2.
+    return url.replace("postgresql+asyncpg://", "postgresql+psycopg://", 1).replace(
+        "postgresql://", "postgresql+psycopg://", 1
+    )
 
 
 def run_migrations_offline() -> None:
