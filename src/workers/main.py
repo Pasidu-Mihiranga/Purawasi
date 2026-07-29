@@ -57,6 +57,25 @@ async def process_reminders(ctx) -> int:
     return await process_due_reminders()
 
 
+async def process_notification_outbox(ctx) -> dict:
+    from src.services.notification_service.notifier import process_outbox
+
+    return await process_outbox()
+
+
+async def process_task_reminders(ctx) -> dict:
+    """Due tasks, visit prep, prerequisite lead times, and stalled tracks."""
+    from src.services.notification_service.rules import process_task_reminders as run
+
+    return await run()
+
+
+async def send_weekly_digest(ctx) -> dict:
+    from src.services.notification_service.rules import process_task_reminders as run
+
+    return await run(include_digest=True)
+
+
 async def run_ocr(ctx, document_id: str) -> None:
     log.info(f"OCR job queued for document {document_id}")
 
@@ -73,7 +92,15 @@ def _cron_jobs():
     # top of every minute.
     from arq.cron import cron
 
-    return [cron(process_reminders, second=0, name="process_reminders")]
+    return [
+        cron(process_reminders, second=0, name="process_reminders"),
+        cron(process_notification_outbox, second=30, name="process_notification_outbox"),
+        # Task/prerequisite reminders are date-driven, so hourly is ample and
+        # keeps the per-minute cron cheap. Idempotency keys make repeats safe.
+        cron(process_task_reminders, minute=5, name="process_task_reminders"),
+        # Monday morning summary, Asia/Colombo working hours.
+        cron(send_weekly_digest, weekday=0, hour=3, minute=0, name="send_weekly_digest"),
+    ]
 
 
 class WorkerSettings:
@@ -84,6 +111,9 @@ class WorkerSettings:
         aggregate_analytics,
         promote_enrichment,
         process_reminders,
+        process_notification_outbox,
+        process_task_reminders,
+        send_weekly_digest,
         run_ocr,
     ]
     # Fire due service reminders every minute when the worker is running.
