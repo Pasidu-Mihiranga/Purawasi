@@ -33,8 +33,8 @@ export function EnrichmentPopup({
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/20 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md rounded-neu bg-base p-6 shadow-neu space-y-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/20 backdrop-blur-sm p-0 sm:items-center sm:p-4">
+      <div className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-t-3xl bg-base p-5 shadow-neu sm:rounded-neu sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between">
           <h3 className="font-display font-bold text-lg">Help other citizens</h3>
           <button onClick={onClose} aria-label="Close" className="text-muted">
