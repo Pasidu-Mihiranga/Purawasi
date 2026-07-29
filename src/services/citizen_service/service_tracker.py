@@ -9,7 +9,7 @@ from __future__ import annotations
 from src.infrastructure.db.store import get_store, now_ts
 from src.infrastructure.log import get_logger
 from src.services.analytics_service.aggregator import log_event
-from src.services.notification_service.notifier import notify
+from src.services.notification_service.notifier import enqueue_notification, process_outbox
 
 log = get_logger(__name__)
 
@@ -54,7 +54,12 @@ async def track_interest(
             "status": "active",
             "updated_at": now_ts(),
         })
-        await log_event("service_search", service=service, district=district, meta={"user_id": user_id})
+        await log_event(
+            "service_search", service=service, district=district,
+            user_id=user_id, session_id=session_id,
+            meta={"interest_id": row.get("id")},
+            idempotency_key=f"service-search:{row['id']}:{session_id or 'none'}",
+        )
     return row
 
 
@@ -109,27 +114,51 @@ async def list_feedback_due(user_id: str) -> list[dict]:
     return [r for r in rows if r.get("sent") and not r.get("feedback_collected")]
 
 
-async def mark_feedback_collected(reminder_id: str) -> dict | None:
+async def mark_feedback_collected(reminder_id: str, user_id: str) -> dict | None:
     store = get_store()
+    row = await store.get(REMINDERS, reminder_id)
+    if not row or row.get("user_id") != user_id:
+        return None
     await store.update(REMINDERS, reminder_id, {"feedback_collected": True})
     return await store.get(REMINDERS, reminder_id)
 
 
-async def process_due_reminders() -> int:
-    """Send reminders whose ``remind_at`` has passed. Called by the Arq worker."""
+async def snooze_reminder(reminder_id: str, user_id: str, days: float = 1.0) -> dict | None:
+    """Push a reminder back rather than forcing the citizen to dismiss it."""
+    store = get_store()
+    row = await store.get(REMINDERS, reminder_id)
+    if not row or row.get("user_id") != user_id:
+        return None
+    await store.update(REMINDERS, reminder_id, {
+        "remind_at": max(now_ts(), float(row.get("remind_at") or now_ts())) + days * 86400,
+        "sent": False,
+    })
+    return await store.get(REMINDERS, reminder_id)
+
+
+async def process_due_reminders(limit: int = 200) -> int:
+    """Send reminders whose ``remind_at`` has passed. Called by the Arq worker.
+
+    Bounded: this runs every minute, so an unbounded scan of every unsent row
+    would grow without limit as the user base grows.
+    """
     store = get_store()
     now = now_ts()
-    rows = await store.list(REMINDERS, where={"sent": False})
+    rows = await store.list(
+        REMINDERS, where={"sent": False}, order_by="remind_at", desc=False, limit=limit
+    )
     sent = 0
     for row in rows:
         if row.get("remind_at", 0) > now:
             continue
         svc = row.get("service", "service")
         svc_label = svc.replace("_", " ")
-        await notify(
+        await enqueue_notification(
             row["user_id"],
             row.get("title") or f"How was your {svc_label} visit?",
-            "Please share your experience at the government office — it helps improve services for everyone.",
+            "How long did you wait, and did you finish in one visit? Your answer "
+            "replaces our estimate with real data for everyone else.",
+            idempotency_key=f"reminder:{row['id']}",
             channel=row.get("channel", "in_app"),
             meta={
                 "type": "feedback_request",
@@ -137,11 +166,28 @@ async def process_due_reminders() -> int:
                 "service": svc,
                 "district": row.get("district"),
                 "interest_id": row.get("interest_id"),
+                # Signals the UI to ask for wait time, not just a star rating —
+                # this is what feeds service_wait_observations.
+                "collect_wait_time": True,
             },
         )
-        await store.update(REMINDERS, row["id"], {"sent": True})
-        await log_event("reminder_sent", service=row.get("service"), meta={"reminder_id": row["id"]})
-        sent += 1
+    delivery = await process_outbox()
+    for row in rows:
+        if row.get("remind_at", 0) > now:
+            continue
+        outbox = await store.list("notification_outbox", where={
+            "idempotency_key": f"reminder:{row['id']}", "status": "sent",
+        }, limit=1)
+        if outbox and not row.get("sent"):
+            await store.update(REMINDERS, row["id"], {"sent": True})
+            await log_event(
+                "reminder_sent", service=row.get("service"), user_id=row.get("user_id"),
+                meta={"reminder_id": row["id"]},
+                idempotency_key=f"reminder-sent:{row['id']}",
+            )
+            sent += 1
+    if delivery.get("sent"):
+        log.info(f"Delivered {delivery['sent']} notification(s) from outbox")
     if sent:
         log.info(f"Sent {sent} service reminder(s)")
     return sent

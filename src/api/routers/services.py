@@ -29,3 +29,19 @@ async def offices(service_id: str, district: str | None = Query(default=None)):
 @router.post("/{service_id}/missing-documents")
 async def missing_documents(service_id: str, possessed: list[str]):
     return {"missing": detect_missing_documents(service_id, possessed)}
+
+
+@router.get("/{service_id}/operations")
+async def operations(service_id: str, district: str | None = Query(default=None)):
+    """Raw visit-timing estimate for a service.
+
+    The payload is planning guidance, not official data: ``source`` states
+    whether it is a seeded ``synthetic_prior`` or ``community_observed`` from
+    citizen reports, and clients must label it accordingly.
+    """
+    from src.services.timing_service.catalog import get_operations
+
+    row = await get_operations(service_id, district)
+    if not row:
+        return {"service": service_id, "available": False}
+    return {"service": service_id, "available": True, **row}

@@ -27,11 +27,11 @@ def test_eligibility(client):
 
 
 def test_application_lifecycle(client):
-    uid = client.post("/citizens/guest").json()["user_id"]
-    h = {"X-User-Id": uid}
+    session = client.post("/citizens/guest").json()
+    h = {"Authorization": f"Bearer {session['token']}"}
     app = client.post("/applications?service=passport", headers=h).json()
     aid = app["id"]
-    j = client.post(f"/applications/{aid}/journey").json()
+    j = client.post(f"/applications/{aid}/journey", headers=h).json()
     assert j["timeline"][0]["state"] == "current"
     adv = client.post(f"/applications/{aid}/advance", headers=h).json()
     assert adv["current_step"] == 1

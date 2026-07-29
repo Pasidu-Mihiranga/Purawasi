@@ -32,21 +32,30 @@ async def my_applications(identity: Identity = Depends(get_identity)):
 
 
 @router.get("/{application_id}/status")
-async def status(application_id: str):
-    s = await get_status(application_id)
+async def status(application_id: str, identity: Identity = Depends(get_identity)):
+    if not identity.user_id:
+        raise HTTPException(401, "Identify first.")
+    s = await get_status(application_id, identity.user_id)
     if not s:
         raise HTTPException(404, "Application not found")
     return s
 
 
 @router.post("/{application_id}/journey")
-async def journey(application_id: str):
-    return await simulate_journey(application_id)
+async def journey(application_id: str, identity: Identity = Depends(get_identity)):
+    if not identity.user_id:
+        raise HTTPException(401, "Identify first.")
+    result = await simulate_journey(application_id, identity.user_id)
+    if result.get("error"):
+        raise HTTPException(404, "Application not found")
+    return result
 
 
 @router.post("/{application_id}/advance")
-async def advance_step(application_id: str):
-    s = await advance(application_id)
+async def advance_step(application_id: str, identity: Identity = Depends(get_identity)):
+    if not identity.user_id:
+        raise HTTPException(401, "Identify first.")
+    s = await advance(application_id, identity.user_id)
     if not s:
         raise HTTPException(404, "Application not found")
     return s

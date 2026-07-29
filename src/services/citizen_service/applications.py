@@ -28,10 +28,10 @@ async def list_applications(user_id: str) -> list[dict]:
                             order_by="created_at", desc=True)
 
 
-async def get_status(application_id: str) -> dict | None:
+async def get_status(application_id: str, user_id: str | None = None) -> dict | None:
     store = get_store()
     app = await store.get(APPLICATIONS, application_id)
-    if not app:
+    if not app or (user_id is not None and app.get("user_id") != user_id):
         return None
     steps = app.get("steps", [])
     idx = app.get("current_step", 0)
@@ -45,9 +45,9 @@ async def get_status(application_id: str) -> dict | None:
     }
 
 
-async def simulate_journey(application_id: str) -> dict:
+async def simulate_journey(application_id: str, user_id: str | None = None) -> dict:
     """Return the full journey with remaining steps marked, for the timeline UI."""
-    status = await get_status(application_id)
+    status = await get_status(application_id, user_id)
     if not status:
         return {"error": "application not found"}
     idx = status["current_step"]
@@ -58,16 +58,16 @@ async def simulate_journey(application_id: str) -> dict:
     return {"application_id": application_id, "service": status["service"], "timeline": timeline}
 
 
-async def advance(application_id: str) -> dict | None:
+async def advance(application_id: str, user_id: str | None = None) -> dict | None:
     store = get_store()
     app = await store.get(APPLICATIONS, application_id)
-    if not app:
+    if not app or (user_id is not None and app.get("user_id") != user_id):
         return None
     steps = app.get("steps", [])
     idx = min(app.get("current_step", 0) + 1, len(steps))
     status = "completed" if idx >= len(steps) else "in_progress"
     await store.update(APPLICATIONS, application_id, {"current_step": idx, "status": status})
-    result = await get_status(application_id)
+    result = await get_status(application_id, user_id)
     try:
         from src.services.notification_service.notifier import notify
 
