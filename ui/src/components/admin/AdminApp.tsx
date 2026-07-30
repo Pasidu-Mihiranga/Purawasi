@@ -2,11 +2,20 @@ import { useEffect, useState } from "react";
 import { Activity, AlertTriangle, DollarSign, GitBranch, LogOut, ShieldCheck, Timer } from "lucide-react";
 import { NeuButton, NeuCard, NeuInput } from "@/components/neu";
 import { adminLogin, adminLogout, adminOverview, hasAdminToken } from "@/lib/api";
+import {
+  beginKeycloakLogin,
+  clearKeycloakSession,
+  completeKeycloakLogin,
+  isKeycloakSignedIn,
+} from "@/lib/keycloak";
 import { BottleneckBoard } from "./BottleneckBoard";
 import { FeedbackInsights } from "./FeedbackInsights";
 import { EnrichmentReview } from "./EnrichmentReview";
 import { ServiceQualityBoard } from "./ServiceQualityBoard";
 import { PredictionChart } from "./PredictionChart";
+import { TimingBoard } from "./TimingBoard";
+import { DISTRICTS, SERVICES } from "@/lib/services";
+import { AnalyticsFilters, downloadAnalyticsCsv } from "@/lib/analytics";
 
 function fmtMs(ms?: number) {
   if (ms == null) return "—";
@@ -15,11 +24,19 @@ function fmtMs(ms?: number) {
 
 function Metric({ icon: Icon, label, value }: { icon: typeof Activity; label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-base p-4 shadow-neu-inset-sm">
-      <div className="flex items-center gap-2 text-xs text-muted">
-        <Icon className="h-3.5 w-3.5" /> {label}
+    <div className="min-w-0 rounded-2xl bg-base p-3 shadow-neu-inset-sm sm:p-4">
+      <div className="flex min-w-0 items-center gap-2 text-xs text-muted">
+        <Icon className="h-3.5 w-3.5 shrink-0" />
+        <span className="truncate">{label}</span>
       </div>
-      <div className="mt-1 text-xl font-extrabold tabular-nums text-foreground">{value}</div>
+      {/* Values like "1234ms / 5678ms" overflow a 2-column grid at 360px, so
+          shrink the type and expose the full value via the title attribute. */}
+      <div
+        title={value}
+        className="mt-1 truncate text-base font-extrabold tabular-nums text-foreground sm:text-xl"
+      >
+        {value}
+      </div>
     </div>
   );
 }
@@ -35,6 +52,38 @@ interface Overview {
 function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [data, setData] = useState<Overview | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [filters, setFilters] = useState<AnalyticsFilters>({});
+
+  function dateValue(value?: number) {
+    return value ? new Date(value * 1000).toISOString().slice(0, 10) : "";
+  }
+
+  function setDate(key: "start" | "end", value: string) {
+    setFilters((current) => {
+      const next = { ...current };
+      if (!value) delete next[key];
+      else {
+        const dayStart = new Date(`${value}T00:00:00`).getTime() / 1000;
+        // The API treats end as inclusive; include the complete selected day.
+        next[key] = key === "end" ? dayStart + 86400 - 1 : dayStart;
+      }
+      return next;
+    });
+  }
+
+  async function exportCsv() {
+    try {
+      const blob = await downloadAnalyticsCsv(filters);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "purawasi-analytics.csv";
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setErr("Analytics export is unavailable.");
+    }
+  }
 
   useEffect(() => {
     const load = () =>
@@ -50,8 +99,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   }, [onLogout]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-      <div className="flex items-center justify-between">
+    <div className="mx-auto max-w-6xl space-y-4 px-3 py-4 sm:space-y-6 sm:px-4 sm:py-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-6 w-6 text-accent" />
           <h1 className="text-xl font-extrabold">Purawasi Admin</h1>
@@ -64,10 +113,63 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
       {err && <p className="text-sm text-rose-500">{err}</p>}
 
+      <NeuCard className="p-4">
+        <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end">
+          <label className="text-xs text-muted">
+            From
+            <input
+              type="date"
+              value={dateValue(filters.start)}
+              onChange={(e) => setDate("start", e.target.value)}
+              className="mt-1 block w-full min-h-[44px] rounded-xl bg-base px-3 py-2 text-foreground shadow-neu-inset-sm sm:w-auto"
+            />
+          </label>
+          <label className="text-xs text-muted">
+            To
+            <input
+              type="date"
+              value={dateValue(filters.end)}
+              onChange={(e) => setDate("end", e.target.value)}
+              className="mt-1 block w-full min-h-[44px] rounded-xl bg-base px-3 py-2 text-foreground shadow-neu-inset-sm sm:w-auto"
+            />
+          </label>
+          <label className="text-xs text-muted">
+            Service
+            <select
+              value={filters.service ?? ""}
+              onChange={(e) => setFilters((f) => ({ ...f, service: e.target.value || undefined }))}
+              className="mt-1 block w-full min-h-[44px] rounded-xl bg-base px-3 py-2 text-foreground shadow-neu-inset-sm sm:w-auto"
+            >
+              <option value="">All services</option>
+              {SERVICES.map((service) => <option key={service.id} value={service.id}>{service.label}</option>)}
+            </select>
+          </label>
+          <label className="text-xs text-muted">
+            District
+            <select
+              value={filters.district ?? ""}
+              onChange={(e) => setFilters((f) => ({ ...f, district: e.target.value || undefined }))}
+              className="mt-1 block w-full min-h-[44px] rounded-xl bg-base px-3 py-2 text-foreground shadow-neu-inset-sm sm:w-auto"
+            >
+              <option value="">All districts</option>
+              {DISTRICTS.map((district) => <option key={district} value={district}>{district}</option>)}
+            </select>
+          </label>
+          <button
+            type="button"
+            onClick={exportCsv}
+            className="min-h-[44px] w-full rounded-xl bg-accent px-4 py-2 text-xs font-bold text-white shadow-neu sm:w-auto"
+          >
+            Export filtered CSV
+          </button>
+        </div>
+        <p className="mt-2 text-[11px] text-muted">Filters apply to demand, feedback, service quality, and the export.</p>
+      </NeuCard>
+
       {/* Live observability */}
       <NeuCard className="p-5">
         <h2 className="mb-4 font-display font-bold">Live observability</h2>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 md:grid-cols-4">
           <Metric icon={Activity} label="Turns" value={String(data?.latency.count ?? 0)} />
           <Metric icon={Timer} label="Latency p50 / p95"
                   value={`${fmtMs(data?.latency.total.p50)} / ${fmtMs(data?.latency.total.p95)}`} />
@@ -143,17 +245,20 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         <h2 className="mb-4 font-display font-bold">Prediction & capacity planning</h2>
         <PredictionChart />
       </NeuCard>
+      <NeuCard className="p-3 sm:p-5">
+        <TimingBoard />
+      </NeuCard>
       <NeuCard className="p-5">
         <h2 className="mb-4 font-display font-bold">Service quality & citizen feedback</h2>
-        <ServiceQualityBoard />
+        <ServiceQualityBoard filters={filters} />
       </NeuCard>
       <NeuCard className="p-5">
         <h2 className="mb-4 font-display font-bold">Process analytics & bottlenecks</h2>
-        <BottleneckBoard />
+        <BottleneckBoard filters={filters} />
       </NeuCard>
       <NeuCard className="p-5">
         <h2 className="mb-4 font-display font-bold">Feedback intelligence</h2>
-        <FeedbackInsights />
+        <FeedbackInsights filters={filters} />
       </NeuCard>
       <NeuCard className="p-5">
         <h2 className="mb-4 font-display font-bold">Community reports to review</h2>
@@ -195,6 +300,17 @@ function Login({ onSuccess }: { onSuccess: () => void }) {
           <NeuButton variant="primary" className="w-full" onClick={submit} disabled={busy}>
             {busy ? "Signing in…" : "Sign in"}
           </NeuButton>
+          <button
+            type="button"
+            className="w-full rounded-2xl px-4 py-2.5 text-sm font-semibold text-accent shadow-neu"
+            onClick={() => beginKeycloakLogin("purawasi-admin-web").catch(() => setError("Keycloak is unavailable."))}
+          >
+            Sign in with Keycloak staff account
+          </button>
+          <p className="text-[11px] leading-4 text-muted">
+            Use the local admin credentials for the pitch demo, or a Keycloak user with
+            the officer/admin realm role.
+          </p>
         </div>
       </NeuCard>
     </div>
@@ -202,7 +318,15 @@ function Login({ onSuccess }: { onSuccess: () => void }) {
 }
 
 export function AdminApp() {
-  const [authed, setAuthed] = useState(hasAdminToken());
+  const [authed, setAuthed] = useState(hasAdminToken() || isKeycloakSignedIn());
+
+  useEffect(() => {
+    completeKeycloakLogin()
+      .then((profile) => {
+        if (profile && isKeycloakSignedIn()) setAuthed(true);
+      })
+      .catch(() => undefined);
+  }, []);
 
   // Reused analytics/enrichment components authorize via the role header; elevate
   // it while in the (token-gated) admin app, and reset on sign-out.
@@ -215,6 +339,7 @@ export function AdminApp() {
     <Dashboard
       onLogout={() => {
         adminLogout();
+        clearKeycloakSession();
         localStorage.setItem("purawasi_role", "guest");
         setAuthed(false);
       }}

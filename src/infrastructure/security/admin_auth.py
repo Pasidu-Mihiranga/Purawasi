@@ -8,6 +8,7 @@ flow so the admin surface is genuinely gated.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -89,10 +90,47 @@ def verify_token(token: str) -> dict | None:
 
 
 async def require_admin(authorization: str | None = Header(default=None)) -> dict:
-    """FastAPI dependency: 401 unless a valid admin bearer token is present."""
+    """FastAPI dependency for staff operations.
+
+    Keycloak officer/admin tokens are preferred when configured. The compact
+    environment-seeded admin token remains a deliberate demo/migration fallback
+    until the staff realm users are provisioned in every deployment.
+    """
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(401, "Admin authentication required.")
-    payload = verify_token(authorization.split(" ", 1)[1].strip())
+    raw_token = authorization.split(" ", 1)[1].strip()
+    if settings.has_keycloak():
+        from src.infrastructure.security.oidc import verify_keycloak_token
+
+        claims = await asyncio.to_thread(verify_keycloak_token, raw_token)
+        if claims and str(claims.get("role", "")).lower() in {"officer", "admin"}:
+            return claims
+        if not settings.allow_legacy_auth:
+            raise HTTPException(401, "Invalid or insufficient staff token.")
+    payload = verify_token(raw_token)
     if not payload:
         raise HTTPException(401, "Invalid or expired admin token.")
     return payload
+
+
+async def require_analytics_access(authorization: str | None = Header(default=None)) -> dict:
+    """Allow aggregate analytics to Keycloak analysts and above.
+
+    The legacy custom admin token remains valid during migration. This dependency
+    deliberately does not grant citizen-data access or enrichment mutation rights.
+    """
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(401, "Analytics authentication required.")
+    raw_token = authorization.split(" ", 1)[1].strip()
+    if settings.has_keycloak():
+        from src.infrastructure.security.oidc import verify_keycloak_token
+
+        claims = await asyncio.to_thread(verify_keycloak_token, raw_token)
+        if claims and str(claims.get("role", "")).lower() in {"analyst", "officer", "admin"}:
+            return claims
+        if not settings.allow_legacy_auth:
+            raise HTTPException(401, "Invalid or insufficient analytics token.")
+    payload = verify_token(raw_token)
+    if payload:
+        return payload
+    raise HTTPException(401, "Invalid or expired analytics token.")
