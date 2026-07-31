@@ -22,6 +22,17 @@ function path(pts: readonly (readonly [number, number])[]) {
 export function PredictionChart() {
   const [fc, setFc] = useState<Forecast | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  // The viewBox scales down to the container, so on a narrow screen the axis
+  // labels shrink below legibility. Thin them out instead of showing mush.
+  const [narrow, setNarrow] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 480,
+  );
+
+  useEffect(() => {
+    const onResize = () => setNarrow(window.innerWidth < 480);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   useEffect(() => {
     adminForecast().then(setFc).catch((e) => setErr(String(e)));
@@ -49,7 +60,7 @@ export function PredictionChart() {
 
   return (
     <div>
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-sm font-bold">
           <TrendingUp className="h-4 w-4 text-accent" /> Demand forecast (next {fc.horizon_days} days)
         </div>
@@ -94,9 +105,9 @@ export function PredictionChart() {
           </g>
           {/* sparse x labels */}
           {labels.map((lab, i) =>
-            i % 3 === 0 || i === labels.length - 1 ? (
+            i % (narrow ? 6 : 3) === 0 || i === labels.length - 1 ? (
               <text key={i} x={PAD + i * dx} y={H - 8} textAnchor="middle"
-                    className="fill-muted text-[9px]" style={{ fontSize: 9 }}>
+                    className="fill-muted" style={{ fontSize: narrow ? 14 : 9 }}>
                 {lab}
               </text>
             ) : null,

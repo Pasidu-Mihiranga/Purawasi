@@ -1,8 +1,9 @@
 const BASE = import.meta.env.VITE_API_BASE ?? "/api";
+import { keycloakAccessToken } from "./keycloak";
 
 function headers(): HeadersInit {
   const uid = localStorage.getItem("purawasi_user_id");
-  const token = localStorage.getItem("purawasi_token");
+  const token = keycloakAccessToken() ?? localStorage.getItem("purawasi_token");
   return {
     "Content-Type": "application/json",
     ...(uid ? { "X-User-Id": uid } : {}),
@@ -17,6 +18,23 @@ function adminHeaders(): HeadersInit {
     "Content-Type": "application/json",
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
+}
+
+export interface AnalyticsFilters {
+  start?: number;
+  end?: number;
+  service?: string;
+  district?: string;
+  source?: string;
+}
+
+function query(filters: AnalyticsFilters = {}): string {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  });
+  const encoded = params.toString();
+  return encoded ? `?${encoded}` : "";
 }
 
 export interface Bottlenecks {
@@ -37,14 +55,14 @@ export interface FeedbackInsights {
   officer_reports?: { service?: string; officer?: string; comment?: string }[];
 }
 
-export async function getBottlenecks(): Promise<Bottlenecks | null> {
-  const res = await fetch(`${BASE}/admin/analytics/bottlenecks`, { headers: adminHeaders() });
+export async function getBottlenecks(filters: AnalyticsFilters = {}): Promise<Bottlenecks | null> {
+  const res = await fetch(`${BASE}/admin/analytics/bottlenecks${query(filters)}`, { headers: adminHeaders() });
   if (!res.ok) return null;
   return res.json();
 }
 
-export async function getFeedbackInsights(): Promise<FeedbackInsights | null> {
-  const res = await fetch(`${BASE}/admin/analytics/feedback`, { headers: adminHeaders() });
+export async function getFeedbackInsights(filters: AnalyticsFilters = {}): Promise<FeedbackInsights | null> {
+  const res = await fetch(`${BASE}/admin/analytics/feedback${query(filters)}`, { headers: adminHeaders() });
   if (!res.ok) return null;
   return res.json();
 }
@@ -98,10 +116,16 @@ export interface ServiceQuality {
   positive_feedback_count: number;
 }
 
-export async function getServiceQuality(): Promise<ServiceQuality | null> {
-  const res = await fetch(`${BASE}/admin/analytics/service-quality`, { headers: adminHeaders() });
+export async function getServiceQuality(filters: AnalyticsFilters = {}): Promise<ServiceQuality | null> {
+  const res = await fetch(`${BASE}/admin/analytics/service-quality${query(filters)}`, { headers: adminHeaders() });
   if (!res.ok) return null;
   return res.json();
+}
+
+export async function downloadAnalyticsCsv(filters: AnalyticsFilters = {}): Promise<Blob> {
+  const res = await fetch(`${BASE}/admin/analytics/export${query(filters)}`, { headers: adminHeaders() });
+  if (!res.ok) throw new Error(`Export failed (${res.status})`);
+  return res.blob();
 }
 
 export async function scheduleReminder(

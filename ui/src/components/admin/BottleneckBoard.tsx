@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bottlenecks, getBottlenecks } from "@/lib/analytics";
+import { AnalyticsFilters, Bottlenecks, getBottlenecks } from "@/lib/analytics";
 
 function StatList({ title, rows }: { title: string; rows: [string, number][] }) {
   const max = Math.max(1, ...rows.map((r) => r[1]));
@@ -30,12 +30,12 @@ function StatList({ title, rows }: { title: string; rows: [string, number][] }) 
   );
 }
 
-export function BottleneckBoard() {
+export function BottleneckBoard({ filters = {} }: { filters?: AnalyticsFilters }) {
   const [data, setData] = useState<Bottlenecks | null>(null);
 
   useEffect(() => {
-    getBottlenecks().then(setData);
-  }, []);
+    getBottlenecks(filters).then(setData);
+  }, [filters]);
 
   if (!data) return <p className="text-muted">No analytics access.</p>;
 

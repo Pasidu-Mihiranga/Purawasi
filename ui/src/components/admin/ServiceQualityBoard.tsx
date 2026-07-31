@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Building2, TrendingUp, UserCheck } from "lucide-react";
-import { getServiceQuality, ServiceQuality } from "@/lib/analytics";
+import { AnalyticsFilters, getServiceQuality, ServiceQuality } from "@/lib/analytics";
 
 function RankList({
   title,
@@ -35,14 +35,14 @@ function RankList({
   );
 }
 
-export function ServiceQualityBoard() {
+export function ServiceQualityBoard({ filters = {} }: { filters?: AnalyticsFilters }) {
   const [data, setData] = useState<ServiceQuality | null>(null);
 
   useEffect(() => {
-    getServiceQuality().then(setData);
-    const id = setInterval(() => getServiceQuality().then(setData), 15000);
+    getServiceQuality(filters).then(setData);
+    const id = setInterval(() => getServiceQuality(filters).then(setData), 15000);
     return () => clearInterval(id);
-  }, []);
+  }, [filters]);
 
   if (!data) return null;
 

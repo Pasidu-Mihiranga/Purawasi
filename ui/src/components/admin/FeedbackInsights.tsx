@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Star } from "lucide-react";
-import { FeedbackInsights as FB, getFeedbackInsights } from "@/lib/analytics";
+import { AnalyticsFilters, FeedbackInsights as FB, getFeedbackInsights } from "@/lib/analytics";
 
-export function FeedbackInsights() {
+export function FeedbackInsights({ filters = {} }: { filters?: AnalyticsFilters }) {
   const [data, setData] = useState<FB | null>(null);
 
   useEffect(() => {
-    getFeedbackInsights().then(setData);
-  }, []);
+    getFeedbackInsights(filters).then(setData);
+  }, [filters]);
 
   if (!data) return null;
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Star, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { submitFeedback } from "@/lib/analytics";
+import { keycloakAccessToken } from "@/lib/keycloak";
 
 export interface FeedbackRequest {
   reminder_id: string;
@@ -42,8 +43,8 @@ export function FeedbackPopup({
         headers: {
           "Content-Type": "application/json",
           "X-User-Id": localStorage.getItem("purawasi_user_id") ?? "",
-          ...(localStorage.getItem("purawasi_token")
-            ? { Authorization: `Bearer ${localStorage.getItem("purawasi_token")}` }
+          ...(keycloakAccessToken() ?? localStorage.getItem("purawasi_token")
+            ? { Authorization: `Bearer ${keycloakAccessToken() ?? localStorage.getItem("purawasi_token")}` }
             : {}),
         },
         body: JSON.stringify({ reminder_id: request.reminder_id }),
@@ -60,7 +61,7 @@ export function FeedbackPopup({
       <div
         role="dialog"
         aria-labelledby="feedback-title"
-        className="relative w-full max-w-md rounded-t-3xl sm:rounded-neu bg-base p-5 sm:p-6 shadow-neu animate-fade-in-up max-h-[90vh] overflow-y-auto"
+        className="relative w-full max-w-md rounded-t-3xl sm:rounded-neu bg-base p-5 sm:p-6 shadow-neu animate-fade-in-up max-h-[90dvh] overflow-y-auto"
       >
         <button
           onClick={onClose}
