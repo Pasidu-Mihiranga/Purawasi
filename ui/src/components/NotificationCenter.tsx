@@ -50,7 +50,7 @@ export function NotificationCenter() {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl sm:rounded-neu bg-base p-3 shadow-neu z-20 max-h-[70vh] overflow-y-auto">
+        <div className="absolute right-0 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl sm:rounded-neu bg-base p-3 shadow-neu z-20 max-h-[70dvh] overflow-y-auto">
           {items.length === 0 ? (
             <p className="text-sm text-muted p-3">No notifications yet.</p>
           ) : (
