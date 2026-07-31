@@ -13,6 +13,9 @@ class Fact:
     user_id: str
     text: str
     kind: str = "fact"  # fact | preference | profile
+    source: str = "conversation"
+    session_id: str | None = None
+    confidence: float = 0.6
     id: str = field(default_factory=new_id)
     created_at: float = field(default_factory=now_ts)
 

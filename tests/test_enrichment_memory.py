@@ -2,7 +2,7 @@
 
 import uuid
 
-from tests.conftest import admin_auth_headers, stream_chat
+from tests.conftest import admin_auth_headers, new_guest, stream_chat
 
 
 def test_enrichment_promotion_threshold(client):
@@ -23,11 +23,12 @@ def test_enrichment_rbac(client):
 
 
 def test_memory_distill_and_rbac(client):
-    uid = client.post("/citizens/guest").json()["user_id"]
-    sid = client.post("/citizens/guest").json()["session_id"]
-    stream_chat(client, "I live in Matara and need a birth certificate", user_id=uid, session_id=sid)
-    mem = client.get(f"/memory/{uid}", headers={"X-User-Id": uid}).json()
+    uid, hdrs = new_guest(client)
+    stream_chat(client, "I live in Matara and need a birth certificate", headers=hdrs)
+    mem = client.get(f"/memory/{uid}", headers=hdrs).json()
     assert "facts" in mem
-    # another user cannot read
-    other = client.get(f"/memory/{uid}", headers={"X-User-Id": "guest-intruder"})
-    assert other.status_code == 403
+    # Another user cannot read it, and neither can a bare header claiming to be
+    # the owner — only the signed token counts.
+    _, intruder_hdrs = new_guest(client)
+    assert client.get(f"/memory/{uid}", headers=intruder_hdrs).status_code == 403
+    assert client.get(f"/memory/{uid}", headers={"X-User-Id": uid}).status_code == 403

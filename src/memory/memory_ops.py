@@ -98,11 +98,17 @@ async def distill(user_id: str, turns: list[dict]) -> int:
     facts = _llm_extract(convo)
     if facts is None:
         facts = _heuristic_extract(turns)
+    session_id = next((turn.get("session_id") for turn in turns if turn.get("session_id")), None)
+    inserted = 0
     for text in facts:
-        await add_fact(Fact(user_id=user_id, text=text))
-    if facts:
-        log.info(f"Distilled {len(facts)} facts for user {user_id[:12]}")
-    return len(facts)
+        if await add_fact(Fact(
+            user_id=user_id, text=text, source="conversation",
+            session_id=session_id, confidence=0.7,
+        )):
+            inserted += 1
+    if inserted:
+        log.info(f"Distilled {inserted} new facts for user {user_id[:12]}")
+    return inserted
 
 
 def _heuristic_extract(turns: list[dict]) -> list[str]:
