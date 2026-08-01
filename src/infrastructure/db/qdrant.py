@@ -67,9 +67,9 @@ class QdrantStore:
                 from qdrant_client import QdrantClient
 
                 self._client = QdrantClient(
-                    url=settings.qdrant_url, api_key=settings.qdrant_api_key, timeout=30
+                    url=settings.qdrant_url, api_key=settings.qdrant_api_key or None, timeout=30
                 )
-                log.info("Connected to Qdrant Cloud")
+                log.info("Connected to Qdrant")
             except Exception as exc:  # pragma: no cover
                 log.warning(f"Qdrant unavailable, using in-memory store: {exc}")
 
@@ -78,7 +78,7 @@ class QdrantStore:
         return self._client is not None
 
     # Payload fields used as retrieval filters — need keyword indexes on remote Qdrant.
-    _INDEXED_FIELDS = ("service", "district", "source", "office")
+    _INDEXED_FIELDS = ("service", "district", "source", "office", "language")
 
     def ensure_collection(self, name: str, dim: int) -> None:
         if self._client is None:
@@ -104,6 +104,25 @@ class QdrantStore:
                 )
             except Exception:  # already exists / transient — safe to ignore
                 pass
+
+    def delete_by_source(self, name: str, source: str) -> None:
+        """Delete all points with a given ``source`` payload (e.g. 'official').
+
+        Lets a re-seed cleanly replace official content without touching
+        community-contributed points in the same collection."""
+        if self._client is None:
+            col = self._mem.get(name)
+            if col:
+                col.points = [p for p in col.points if (p[2] or {}).get("source") != source]
+            return
+        from qdrant_client.models import FieldCondition, Filter, FilterSelector, MatchValue
+
+        self._client.delete(
+            collection_name=name,
+            points_selector=FilterSelector(
+                filter=Filter(must=[FieldCondition(key="source", match=MatchValue(value=source))])
+            ),
+        )
 
     def upsert(self, name: str, vectors, payloads, ids=None) -> list[str]:
         ids = ids or [str(uuid.uuid4()) for _ in vectors]
@@ -144,16 +163,22 @@ class QdrantStore:
         """Token-overlap search used as a fallback when embeddings are stubbed
         (no API keys). Works on the in-memory store; for remote Qdrant it scrolls
         a bounded window of points."""
-        q_tokens = {t for t in _tokenize(query_text) if len(t) > 2}
+        q_tokens = {t for t in _tokenize(query_text) if len(t) > 1}
         if not q_tokens:
             return []
 
         def score_payload(pl: dict) -> float:
             text = (pl.get(field) or "") + " " + (pl.get("section_title") or "")
+            normalized_query = " ".join(_tokenize(query_text))
+            normalized_text = " ".join(_tokenize(text))
             doc_tokens = set(_tokenize(text))
             if not doc_tokens:
                 return 0.0
-            return len(q_tokens & doc_tokens) / len(q_tokens)
+            overlap = len(q_tokens & doc_tokens)
+            recall = overlap / len(q_tokens)
+            precision = overlap / len(doc_tokens)
+            phrase_bonus = 0.15 if normalized_query in normalized_text else 0.0
+            return min(1.0, 0.75 * recall + 0.25 * precision + phrase_bonus)
 
         rows: list[tuple[str, dict]] = []
         if self._client is None:
