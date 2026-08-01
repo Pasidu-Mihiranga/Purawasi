@@ -4,6 +4,7 @@
     "slug": "purawasi",
     "version": "0.1.0",
     "orientation": "portrait",
+    "scheme": "purawasi",
     "userInterfaceStyle": "light",
     "splash": {
       "backgroundColor": "#E0E5EC"
@@ -13,7 +14,8 @@
       "adaptiveIcon": { "backgroundColor": "#E0E5EC" }
     },
     "extra": {
-      "apiBase": "http://localhost:8000"
+      "apiBase": "http://localhost:8000",
+      "keycloakUrl": "http://localhost:8081"
     }
   }
 }
