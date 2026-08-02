@@ -33,6 +33,7 @@ async def readiness():
     checks["database"] = await _check_db()
     checks["llm"] = any_llm_available()
     checks["qdrant"] = settings.has_qdrant()
+    checks["keycloak"] = not settings.has_keycloak() or bool(settings.keycloak_jwks_url)
 
     ready = checks["database"]  # the store is the only hard requirement
     status_code = 200 if ready else 503
@@ -48,6 +49,7 @@ async def health() -> HealthResponse:
         version=__version__,
         services={
             "gemini": settings.has_gemini(),
+            "agentrouter": settings.has_agentrouter(),
             "groq": settings.has_groq(),
             "openrouter": bool(settings.openrouter_api_key),
             "qdrant": settings.has_qdrant(),
@@ -58,6 +60,11 @@ async def health() -> HealthResponse:
             "whisper": True,
             "deepgram": bool(settings.deepgram_api_key),
             "redis": bool(settings.redis_url),
+            "keycloak": settings.has_keycloak(),
+            "whatsapp": bool(
+                settings.whatsapp_access_token and settings.whatsapp_phone_number_id
+            ),
+            "telegram": bool(settings.telegram_bot_token),
         },
         tools={
             "llm": any_llm_available(),
@@ -68,5 +75,12 @@ async def health() -> HealthResponse:
             "voice": bool(settings.livekit_url),
             "stt": True,
             "tts": True,
+            "auth": True,
+            "whatsapp_webhook": bool(
+                settings.whatsapp_app_secret and settings.whatsapp_verify_token
+            ),
+            "telegram_webhook": bool(
+                settings.telegram_bot_token and settings.telegram_webhook_secret
+            ),
         },
     )
