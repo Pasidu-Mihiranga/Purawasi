@@ -20,6 +20,7 @@ from collections.abc import AsyncIterator
 from src.agents import guardrail, language, router
 from src.agents.nodes import knowledge_agent
 from src.agents.state import GraphState
+from src.infrastructure.config import settings
 from src.infrastructure.log import get_logger
 from src.services.chat_service import cag
 
@@ -92,6 +93,18 @@ def _classify_route(state: GraphState) -> tuple[str, str]:
 async def _run_decision_graph(state: GraphState) -> None:
     """Parallel pre-flight: language ∥ guardrail ∥ router ∥ CAG."""
 
+    async def _bounded(label: str, fn, fallback=None):
+        try:
+            return await asyncio.wait_for(
+                asyncio.to_thread(fn), timeout=settings.model_call_timeout_seconds
+            )
+        except TimeoutError:
+            log.warning(f"{label} timed out; using deterministic fallback")
+            return fallback
+        except Exception as exc:
+            log.debug(f"{label} unavailable; using deterministic fallback: {exc}")
+            return fallback
+
     def _language():
         detected = language.detect_language(state.message)
         # Detected non-English (incl. Singlish/Tanglish) wins so romanized input
@@ -103,6 +116,7 @@ async def _run_decision_graph(state: GraphState) -> None:
         else:
             lang = detected
         state.language = lang
+        state.retrieval_query = state.message
         state.retrieval_query = language.translate_query_to_english(state.message, lang)
 
     def _guardrail():
@@ -118,11 +132,20 @@ async def _run_decision_graph(state: GraphState) -> None:
         state.cag_answer = hit.answer if hit else None
 
     await asyncio.gather(
-        asyncio.to_thread(_language),
-        asyncio.to_thread(_guardrail),
-        asyncio.to_thread(_router),
-        asyncio.to_thread(_cag),
+        _bounded("language detection/translation", _language),
+        _bounded("guardrail", _guardrail),
+        _bounded("router", _router),
+        _bounded("CAG lookup", _cag),
     )
+
+    if not state.language:
+        state.language = language.detect_language(state.message)
+        state.retrieval_query = state.message
+    if not state.meta.get("scope"):
+        state.meta["scope"] = guardrail.classify_heuristic(state.message)
+        state.in_scope = state.meta["scope"] != guardrail.OUT_OF_SCOPE
+    if not state.routes:
+        state.routes = router.resolve_routes_heuristic(state.message)
 
     scope = state.meta.get("scope", guardrail.IN_SCOPE)
     if state.meta.get("injection"):
@@ -222,7 +245,10 @@ async def run_chat_stream(state: GraphState) -> AsyncIterator[dict]:
         from src.services.analytics_service.aggregator import log_event
 
         svc = state.routes[0].service if state.routes else None
-        await log_event("service_query", service=svc, district=state.meta.get("district"))
+        await log_event(
+            "service_query", service=svc, district=state.meta.get("district"),
+            user_id=state.user_id, session_id=state.session_id,
+        )
     except Exception:
         pass
 
@@ -237,11 +263,34 @@ async def run_chat_stream(state: GraphState) -> AsyncIterator[dict]:
             )
         except Exception as exc:  # pragma: no cover
             log.debug(f"Recall skipped: {exc}")
+        # Slots answered earlier ("renewal", "lost") must reach synthesis, or the
+        # follow-up question was pointless.
+        try:
+            from src.agents.slots import get_slots
+
+            slots = await get_slots(state.user_id, state.session_id)
+            if slots:
+                state.meta["slots"] = slots
+                if slots.get("district") and not state.meta.get("district"):
+                    state.meta["district"] = slots["district"]
+        except Exception as exc:  # pragma: no cover
+            log.debug(f"slot recall skipped: {exc}")
 
     yield _ev("stage", stage="Recall", status="running")
     yield _ev("stage", stage="Retrieval", status="running")
     tret = time.perf_counter()
-    await asyncio.gather(_do_recall(), _supervise(state))
+
+    async def _bounded_supervise() -> None:
+        try:
+            await asyncio.wait_for(
+                _supervise(state), timeout=settings.model_call_timeout_seconds
+            )
+        except TimeoutError:
+            log.warning("retrieval timed out; continuing with deterministic response")
+        except Exception as exc:
+            log.warning(f"retrieval failed; continuing with deterministic response: {exc}")
+
+    await asyncio.gather(_do_recall(), _bounded_supervise())
     state.timings["recall"] = _ms(tr)
     state.timings["retrieval"] = _ms(tret)
     if state.recalled_memory:
@@ -259,30 +308,37 @@ async def run_chat_stream(state: GraphState) -> AsyncIterator[dict]:
     yield _ev("route", kind=state.route_kind, label=state.route_label)
 
     # Inline rich blocks (checklist / offices / journey) so the unified chat
-    # renders service workflows without a separate Services tab (W1).
-    if not state.low_bandwidth:
-        cl = state.meta.get("checklist")
-        if cl:
-            yield _ev("block", kind="checklist", data={
-                "service": state.meta.get("service"),
-                "items": cl.get("items", []),
-            })
-            if cl.get("journey"):
-                yield _ev("block", kind="journey", data={"steps": cl["journey"]})
+    # renders service workflows without a separate Services tab (W1). These are
+    # small JSON payloads and are core to the answer, so they are sent even in
+    # low-bandwidth mode — only the heavier flow diagram is gated below. (The
+    # synthesized answer references "the checklist below", so suppressing it left
+    # the user with a dangling promise and no checklist.)
+    cl = state.meta.get("checklist")
+    if cl:
+        yield _ev("block", kind="checklist", data={
+            "service": state.meta.get("service"),
+            "items": cl.get("items", []),
+        })
+        if cl.get("journey"):
+            yield _ev("block", kind="journey", data={"steps": cl["journey"]})
+            if not state.low_bandwidth:
                 yield _ev("block", kind="flow", data={
                     "title": state.meta.get("service", "Process"),
                     "steps": cl["journey"],
                 })
-        offices = state.meta.get("offices")
-        if offices:
-            yield _ev("block", kind="office", data={"offices": offices})
-        svc = state.meta.get("service") or (state.routes[0].service if state.routes else None)
-        if svc and state.verdict == "proceed":
-            yield _ev("block", kind="schedule", data={
-                "service": svc,
-                "district": state.meta.get("district"),
-                "interest_id": state.meta.get("interest_id"),
-            })
+    offices = state.meta.get("offices")
+    if offices:
+        yield _ev("block", kind="office", data={"offices": offices})
+    visit_plan = state.meta.get("visit_plan")
+    if visit_plan and visit_plan.get("available"):
+        yield _ev("block", kind="visit_plan", data=visit_plan)
+    svc = state.meta.get("service") or (state.routes[0].service if state.routes else None)
+    if svc and state.verdict == "proceed":
+        yield _ev("block", kind="schedule", data={
+            "service": svc,
+            "district": state.meta.get("district"),
+            "interest_id": state.meta.get("interest_id"),
+        })
 
     # Network optimization: skip the (heavier) sources payload in low-bandwidth mode.
     if state.sources and not state.low_bandwidth:
@@ -307,6 +363,21 @@ async def run_chat_stream(state: GraphState) -> AsyncIterator[dict]:
     state.meta["verification"] = vr
     yield _ev("stage", stage="Verification", status="done",
               detail="grounded" if grounded else "verify fees with department")
+
+    # One optional follow-up question, chosen deterministically. Emitted after
+    # the answer so it reads as an offer to refine, never as a prerequisite.
+    try:
+        from src.agents import followup
+
+        chosen = await followup.select(state)
+        if chosen is not None:
+            yield _ev("block", kind="followup_question",
+                      data=chosen.to_dict(state.language))
+            from src.agents.slots import mark_asked
+
+            await mark_asked(state.session_id, chosen.id)
+    except Exception as exc:  # pragma: no cover - a question must never break a turn
+        log.debug(f"follow-up selection skipped: {exc}")
 
     state.timings["total"] = _ms(t0)
     yield _ev("done", answer=state.answer, verdict=state.verdict, timings=state.timings,

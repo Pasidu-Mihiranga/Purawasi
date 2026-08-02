@@ -124,3 +124,15 @@ def classify(message: str) -> str:
 def check_scope(message: str) -> bool:
     """Backward-compatible boolean (in-scope OR smalltalk are both 'allowed')."""
     return classify(message) != OUT_OF_SCOPE
+
+
+def classify_heuristic(message: str) -> str:
+    """Deterministic classifier used when the optional guardrail LLM times out."""
+    text = (message or "").lower().strip()
+    if text in _GREETINGS or any(text == g or text.startswith(g + " ") for g in _GREETINGS):
+        return SMALLTALK
+    if any(k in text for k in _IN_SCOPE_KEYWORDS) or has_indic_script(text):
+        return IN_SCOPE
+    if len(text.split()) <= 3:
+        return SMALLTALK
+    return OUT_OF_SCOPE
