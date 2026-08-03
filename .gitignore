@@ -48,10 +48,30 @@ tmp/
 
 # Markdown — keep only README.md in the repo (plans, guides, CLAUDE.md stay local)
 *.md
+!PITCH_SURVEY_INSIGHTS.md
+!PITCH_PRESENTATION_AUDIT.md
+!deploy.md
 !README.md
+!PROJECT_MEMORY.md
+!TRANSFORMATION_PLAN.md
+!SYSTEM_AUDIT_REPORT.md
+!presentation/*.md
 
 # Local-only assets / scratch
 ChatGPT Image Jun 21, 2026, 03_46_06 AM.png
 UI_references/
 errors/
 TeamGmora.pdf
+
+# Local file-backed store (dev persistence)
+data/local_store.json
+data/local_store.tmp
+
+# Sinhala PocketSphinx model (fetch via scripts/fetch_sinhala_ps.sh)
+models/sinhala-ps/
+
+# Playwright
+ui/test-results/
+ui/playwright-report/
+ui/blob-report/
+ui/.playwright/
