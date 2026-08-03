@@ -1,12 +1,13 @@
-"""3-LLM provider pattern (plan §2):
+"""Provider-neutral LLM chain (plan §2):
 
-- ``get_chat_llm``      → Gemini 2.5 Flash for reasoning / synthesis.
+- ``get_chat_llm``      → configured primary (Gemini by default, AgentRouter when explicitly selected).
 - ``get_router_llm``    → Llama 3.3 70B on Groq for routing / classification.
 - ``get_guardrail_llm`` → Llama 3.1 8B on Groq for the fast guardrail.
-- ``get_fast_chat_llm`` → Groq streaming for the voice fast path.
+- ``get_fast_chat_llm`` → Groq/OpenRouter/AgentRouter for the voice fast path.
 
-Groq automatically fails over to OpenRouter when the Groq key is missing or the
-network blocks it. All factories are cached so we reuse a single client.
+The gateway adapters are OpenAI-compatible and all factories are cached. AgentRouter
+is never selected merely because a key exists for the primary path; explicitly set
+``LLM_PRIMARY_PROVIDER=agentrouter`` after comparing quality and latency.
 """
 
 from __future__ import annotations
@@ -26,10 +27,14 @@ class LLMNotConfiguredError(RuntimeError):
 
 @lru_cache
 def get_chat_llm(temperature: float = 0.3) -> Any:
-    """Primary synthesis model: Gemini 2.5 Flash."""
+    """Primary synthesis model, selected by configuration."""
+    if settings.llm_primary_provider.strip().lower() == "agentrouter":
+        if settings.has_agentrouter():
+            return _agentrouter_llm(settings.agentrouter_chat_model, temperature, streaming=True)
+        log.warning("LLM_PRIMARY_PROVIDER=agentrouter but AGENTROUTER_API_KEY is not configured; trying Gemini")
     if not settings.has_gemini():
         raise LLMNotConfiguredError(
-            "GEMINI_API_KEY is not set — required for the synthesis LLM."
+            "No primary synthesis LLM is configured — set GEMINI_API_KEY or select AgentRouter with AGENTROUTER_API_KEY."
         )
     from langchain_google_genai import ChatGoogleGenerativeAI
 
@@ -64,6 +69,21 @@ def _openrouter_llm(model: str, temperature: float, streaming: bool) -> Any:
     )
 
 
+def _agentrouter_llm(model: str, temperature: float, streaming: bool) -> Any:
+    """Create an OpenAI-compatible AgentRouter client without exposing its key."""
+    if not settings.has_agentrouter():
+        raise LLMNotConfiguredError("AGENTROUTER_API_KEY is not configured.")
+    from langchain_openai import ChatOpenAI
+
+    return ChatOpenAI(
+        model=model,
+        api_key=settings.agentrouter_api_key,
+        base_url=settings.agentrouter_base_url.rstrip("/"),
+        temperature=temperature,
+        streaming=streaming,
+    )
+
+
 def _gemini_llm(temperature: float) -> Any:
     from langchain_google_genai import ChatGoogleGenerativeAI
 
@@ -89,12 +109,14 @@ def _fast_llm(model: str, temperature: float, streaming: bool) -> Any:
             log.warning(f"Groq init failed ({exc}); falling back to OpenRouter")
     if settings.openrouter_api_key:
         return _openrouter_llm(settings.openrouter_router_model, temperature, streaming)
+    if settings.has_agentrouter():
+        return _agentrouter_llm(settings.agentrouter_router_model, temperature, streaming)
     if settings.has_gemini():
         log.info("No Groq/OpenRouter key; using Gemini for the fast-path LLM")
         return _gemini_llm(temperature)
     raise LLMNotConfiguredError(
         "No fast-path LLM configured — set GROQ_API_KEY, OPENROUTER_API_KEY, "
-        "or GEMINI_API_KEY."
+        "AGENTROUTER_API_KEY, or GEMINI_API_KEY."
     )
 
 
@@ -114,4 +136,4 @@ def get_fast_chat_llm(temperature: float = 0.4) -> Any:
 
 
 def any_llm_available() -> bool:
-    return settings.has_gemini() or settings.has_groq() or bool(settings.openrouter_api_key)
+    return settings.has_gemini() or settings.has_groq() or bool(settings.openrouter_api_key) or settings.has_agentrouter()
