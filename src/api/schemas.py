@@ -11,6 +11,8 @@ Language = Literal["si", "ta", "en", "auto"]
 
 class ChatRequest(BaseModel):
     message: str
+    # Accepted for backwards compatibility but never trusted: identity comes from
+    # the Bearer token alone, so a body user_id cannot claim another user.
     user_id: str | None = None
     session_id: str | None = None
     language: Language = "auto"
