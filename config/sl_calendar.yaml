@@ -1,0 +1,119 @@
+# Sri Lankan working calendar — office closures that affect a citizen's visit plan.
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# VERIFICATION WARNING
+#
+# `verified: false` means these dates have NOT been checked against the official
+# Government Gazette / Ministry of Public Administration holiday circular for
+# this year. Poya days follow the lunar calendar and shift every year, so a
+# hard-coded list goes stale annually and a wrong date sends a citizen on a
+# wasted trip to a closed office.
+#
+# While `verified` is false the advisor still surfaces these dates, but marks
+# every holiday warning as unconfirmed and tells the citizen to check the
+# official holiday list. It never states a closure as fact. Flip `verified` to
+# true only after a human has reconciled this file against the gazette.
+#
+# Holiday `types` matter: government (Divisional Secretariat, Registrar, DMT)
+# offices follow `public`; banks follow `bank`; private employers follow
+# `mercantile`. A day can be one, two, or all three.
+# ─────────────────────────────────────────────────────────────────────────────
+
+meta:
+  year: 2026
+  verified: false
+  source_note: >-
+    Must be reconciled against the official Sri Lankan public/bank/mercantile
+    holiday gazette before `verified` is set to true.
+  # Government counters are closed on these weekdays (0=Mon .. 6=Sun).
+  weekend_days: [5, 6]
+
+# Working-hours defaults used when a service has no explicit override.
+office_hours:
+  default_open: "08:30"
+  default_close: "16:15"
+  # Most counters stop issuing tokens well before closing time.
+  default_token_cutoff: "15:00"
+
+holidays:
+  - date: 2026-01-01
+    name: New Year's Day
+    types: [bank, mercantile]
+  - date: 2026-01-03
+    name: Duruthu Full Moon Poya Day
+    types: [public, bank, mercantile]
+  - date: 2026-01-15
+    name: Tamil Thai Pongal Day
+    types: [public, bank, mercantile]
+  - date: 2026-02-01
+    name: Navam Full Moon Poya Day
+    types: [public, bank, mercantile]
+  - date: 2026-02-04
+    name: Independence Day
+    types: [public, bank, mercantile]
+  - date: 2026-02-15
+    name: Mahasivarathri Day
+    types: [public, bank, mercantile]
+  - date: 2026-03-03
+    name: Madin Full Moon Poya Day
+    types: [public, bank, mercantile]
+  - date: 2026-03-20
+    name: Id-Ul-Fitr (Ramazan Festival Day)
+    types: [public, bank, mercantile]
+  - date: 2026-04-01
+    name: Bak Full Moon Poya Day
+    types: [public, bank, mercantile]
+  - date: 2026-04-03
+    name: Good Friday
+    types: [mercantile]
+  - date: 2026-04-13
+    name: Day prior to Sinhala & Tamil New Year
+    types: [public, bank, mercantile]
+  - date: 2026-04-14
+    name: Sinhala & Tamil New Year
+    types: [public, bank, mercantile]
+  - date: 2026-05-01
+    name: May Day
+    types: [public, bank, mercantile]
+  - date: 2026-05-01
+    name: Vesak Full Moon Poya Day
+    types: [public, bank, mercantile]
+  - date: 2026-05-27
+    name: Id-Ul-Alha (Hadji Festival Day)
+    types: [public, bank, mercantile]
+  - date: 2026-05-31
+    name: Poson Full Moon Poya Day
+    types: [public, bank, mercantile]
+  - date: 2026-06-29
+    name: Esala Full Moon Poya Day
+    types: [public, bank, mercantile]
+  - date: 2026-07-28
+    name: Nikini Full Moon Poya Day
+    types: [public, bank, mercantile]
+  - date: 2026-08-27
+    name: Binara Full Moon Poya Day
+    types: [public, bank, mercantile]
+  - date: 2026-09-25
+    name: Vap Full Moon Poya Day
+    types: [public, bank, mercantile]
+  - date: 2026-10-25
+    name: Il Full Moon Poya Day
+    types: [public, bank, mercantile]
+  - date: 2026-11-08
+    name: Deepavali Festival Day
+    types: [public, bank, mercantile]
+  - date: 2026-11-24
+    name: Unduvap Full Moon Poya Day
+    types: [public, bank, mercantile]
+  - date: 2026-12-25
+    name: Christmas Day
+    types: [public, bank, mercantile]
+
+# Recurring load patterns that are not holidays but change how busy an office is.
+load_patterns:
+  # First N working days of the month (pensions, revenue licences, salaries).
+  month_start_working_days: 5
+  # Last N working days of the month (deadline-driven filings).
+  month_end_working_days: 3
+  # The first working day after any closure absorbs the backlog.
+  post_holiday_days: 1
