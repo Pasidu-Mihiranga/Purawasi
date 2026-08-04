@@ -1,0 +1,147 @@
+# Document prerequisites — which checklist items are themselves a whole service.
+#
+# A citizen applying for a passport needs a birth certificate. That is not a
+# document they "just bring": it is a separate application at a different
+# department with its own checklist, its own queue, and its own lead time.
+# Without this mapping the product tells someone to gather five documents as if
+# they were equally easy, and they discover the real dependency at the counter.
+#
+# `item` must match the checklist label in config/checklists.yaml exactly (the
+# loader also normalizes case/punctuation, and a test asserts every mapping
+# resolves to a real checklist item so this file cannot silently rot).
+#
+# `lead_time_days` is WORKING days and is a synthetic planning prior with the
+# same provenance rules as config/service_operations.yaml — an estimate, never
+# an official processing guarantee.
+
+meta:
+  version: 1
+  provenance: synthetic_prior
+  # Deepest chain the planner will expand. Two levels keeps the plan
+  # comprehensible and stops passport -> nic -> birth_certificate -> nic loops.
+  max_depth: 2
+
+prerequisites:
+  passport:
+    - item: Birth certificate
+      issued_by: birth_certificate
+      department: Registrar General's Department
+      lead_time_days: 3
+    - item: National Identity Card (NIC)
+      issued_by: nic
+      department: Department for Registration of Persons
+      lead_time_days: 21
+
+  nic:
+    - item: Birth certificate
+      issued_by: birth_certificate
+      department: Registrar General's Department
+      lead_time_days: 3
+    - item: Completed NIC application
+      issued_by: gn_certificate
+      department: Grama Niladhari / Divisional Secretariat
+      lead_time_days: 3
+
+  driving_licence:
+    - item: National Identity Card (NIC)
+      issued_by: nic
+      department: Department for Registration of Persons
+      lead_time_days: 21
+
+  marriage_certificate:
+    - item: Birth certificates
+      issued_by: birth_certificate
+      department: Registrar General's Department
+      lead_time_days: 3
+    - item: Identity documents of both parties
+      issued_by: nic
+      department: Department for Registration of Persons
+      lead_time_days: 21
+
+  foreign_employment:
+    - item: Passport
+      issued_by: passport
+      department: Department of Immigration & Emigration
+      lead_time_days: 14
+    - item: NIC
+      issued_by: nic
+      department: Department for Registration of Persons
+      lead_time_days: 21
+
+  visa:
+    - item: Passport
+      issued_by: passport
+      department: Department of Immigration & Emigration
+      lead_time_days: 14
+
+  dual_citizenship:
+    - item: Proof of Sri Lankan origin
+      issued_by: birth_certificate
+      department: Registrar General's Department
+      lead_time_days: 3
+
+  pensions:
+    - item: NIC
+      issued_by: nic
+      department: Department for Registration of Persons
+      lead_time_days: 21
+    - item: Dependent / relationship certificates
+      issued_by: marriage_certificate
+      department: Registrar General's Department
+      lead_time_days: 5
+
+  epf_etf:
+    - item: NIC
+      issued_by: nic
+      department: Department for Registration of Persons
+      lead_time_days: 21
+    - item: Death certificate & proof of heirship
+      issued_by: death_certificate
+      department: Registrar General's Department
+      lead_time_days: 2
+
+  land_deed:
+    - item: Identity documents
+      issued_by: nic
+      department: Department for Registration of Persons
+      lead_time_days: 21
+    - item: Death certificate & proof of heirship
+      issued_by: death_certificate
+      department: Registrar General's Department
+      lead_time_days: 2
+
+  business_registration:
+    - item: Identity documents
+      issued_by: nic
+      department: Department for Registration of Persons
+      lead_time_days: 21
+
+  welfare:
+    - item: NIC of the applicant
+      issued_by: nic
+      department: Department for Registration of Persons
+      lead_time_days: 21
+
+  senior_citizen:
+    - item: NIC
+      issued_by: nic
+      department: Department for Registration of Persons
+      lead_time_days: 21
+
+  police_clearance:
+    - item: NIC or passport
+      issued_by: nic
+      department: Department for Registration of Persons
+      lead_time_days: 21
+
+  attestation:
+    - item: NIC / passport
+      issued_by: nic
+      department: Department for Registration of Persons
+      lead_time_days: 21
+
+  name_change:
+    - item: Existing NIC
+      issued_by: nic
+      department: Department for Registration of Persons
+      lead_time_days: 21
