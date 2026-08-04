@@ -1,0 +1,11 @@
+{
+  "name": "gmora-technical-pitch",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node generate_pitch_deck.mjs"
+  },
+  "dependencies": {
+    "pptxgenjs": "^4.0.1"
+  }
+}
