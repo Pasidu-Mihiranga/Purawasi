@@ -36,6 +36,16 @@ class Settings(BaseSettings):
     gemini_chat_model: str = "gemini-2.5-flash"
     gemini_embed_model: str = "models/text-embedding-004"
 
+    # ---- AgentRouter (optional OpenAI-compatible model gateway) ----
+    # Keep Gemini as the default primary provider. Set LLM_PRIMARY_PROVIDER=agentrouter
+    # for a deliberate demo/benchmark comparison; the gateway remains a failover when
+    # only its key is available. Never place the key in Git or frontend code.
+    agentrouter_api_key: str | None = None
+    agentrouter_base_url: str = "https://co.agentrouter.org/v1"
+    agentrouter_chat_model: str = "gpt-5.5"
+    agentrouter_router_model: str = "gpt-5.5"
+    llm_primary_provider: str = "gemini"
+
     # ---- Groq ----
     groq_api_key: str | None = None
     groq_router_model: str = "llama-3.3-70b-versatile"
@@ -44,9 +54,26 @@ class Settings(BaseSettings):
     # accuracy — the right default for low-latency voice STT (si/ta/en).
     groq_whisper_model: str = "whisper-large-v3-turbo"
 
+    # Bound optional provider calls so a provider outage cannot freeze an SSE
+    # conversation or the pitch demo. Deterministic/local fallbacks remain
+    # available after this window.
+    model_call_timeout_seconds: float = 8.0
+
     # ---- OpenRouter (failover) ----
     openrouter_api_key: str | None = None
     openrouter_router_model: str = "meta-llama/llama-3.3-70b-instruct"
+
+    # ---- Omnichannel messaging ----
+    # Provider adapters are optional; empty values keep local/web chat working.
+    telegram_bot_token: str | None = None
+    telegram_webhook_secret: str | None = None
+    telegram_webhook_url: str | None = None
+    whatsapp_access_token: str | None = None
+    whatsapp_phone_number_id: str | None = None
+    whatsapp_business_account_id: str | None = None
+    whatsapp_app_secret: str | None = None
+    whatsapp_verify_token: str | None = None
+    whatsapp_api_version: str | None = None
 
     # ---- Qdrant ----
     qdrant_url: str | None = None
@@ -64,6 +91,19 @@ class Settings(BaseSettings):
     supabase_service_key: str | None = None
     supabase_anon_key: str | None = None
     database_url: str | None = None
+
+    # ---- Keycloak / OIDC ----
+    # Optional during the migration window. Once production Keycloak is live,
+    # set ALLOW_LEGACY_AUTH=false so custom HMAC tokens cannot be accepted.
+    keycloak_url: str | None = None
+    keycloak_realm: str = "purawasi"
+    keycloak_client_id: str = "purawasi-api"
+    keycloak_audience: str = "purawasi-api"
+    keycloak_jwks_url_override: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("KEYCLOAK_JWKS_URL", "keycloak_jwks_url_override"),
+    )
+    allow_legacy_auth: bool = True
 
     # ---- Langfuse ----
     langfuse_public_key: str | None = None
@@ -120,6 +160,9 @@ class Settings(BaseSettings):
     def has_gemini(self) -> bool:
         return bool(self.gemini_api_key)
 
+    def has_agentrouter(self) -> bool:
+        return bool(self.agentrouter_api_key and self.agentrouter_base_url)
+
     def has_groq(self) -> bool:
         return bool(self.groq_api_key)
 
@@ -131,6 +174,22 @@ class Settings(BaseSettings):
 
     def has_livekit(self) -> bool:
         return bool(self.livekit_url and self.livekit_api_key and self.livekit_api_secret)
+
+    @property
+    def keycloak_issuer(self) -> str | None:
+        if not self.keycloak_url:
+            return None
+        return f"{self.keycloak_url.rstrip('/')}/realms/{self.keycloak_realm}"
+
+    @property
+    def keycloak_jwks_url(self) -> str | None:
+        if self.keycloak_jwks_url_override:
+            return self.keycloak_jwks_url_override.rstrip("/")
+        issuer = self.keycloak_issuer
+        return f"{issuer}/protocol/openid-connect/certs" if issuer else None
+
+    def has_keycloak(self) -> bool:
+        return bool(self.keycloak_issuer and self.keycloak_client_id)
 
     def has_mirofish(self) -> bool:
         return bool(self.mirofish_base_url)
