@@ -4,6 +4,15 @@ WORKDIR /app
 COPY ui/package.json ui/package-lock.json ./
 RUN npm ci
 COPY ui/ ./
+# Vite inlines VITE_* at build time, so the deployed Keycloak must be baked in
+# here. Left empty the UI treats Keycloak as unconfigured and offers the demo
+# sign-in instead of redirecting citizens to a host that isn't theirs.
+ARG VITE_KEYCLOAK_URL=""
+ARG VITE_KEYCLOAK_REALM="purawasi"
+ARG VITE_KEYCLOAK_CLIENT_ID="purawasi-web"
+ENV VITE_KEYCLOAK_URL=$VITE_KEYCLOAK_URL \
+    VITE_KEYCLOAK_REALM=$VITE_KEYCLOAK_REALM \
+    VITE_KEYCLOAK_CLIENT_ID=$VITE_KEYCLOAK_CLIENT_ID
 RUN npm run build
 
 FROM nginx:1.27-alpine
