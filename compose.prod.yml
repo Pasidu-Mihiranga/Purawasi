@@ -1,7 +1,7 @@
 # Production-style stack: web UI (nginx) + API + Arq worker + Redis.
 # Bring your own managed Postgres (Supabase) and Qdrant via .env.
 #
-#   docker compose -f compose.prod.yml up --build
+#   docker compose -f compose.prod.yml up --build -d
 services:
   api:
     build:
@@ -10,7 +10,8 @@ services:
     env_file: .env
     environment:
       APP_ENV: production
-      SKIP_STARTUP_SEED: "1"   # run seeding once as a job, not per worker
+      SKIP_STARTUP_SEED: "0"
+      CORS_ORIGINS: https://purawasi.pasidumihiranga.me
     expose:
       - "8000"
     restart: unless-stopped
@@ -22,7 +23,7 @@ services:
       interval: 30s
       timeout: 5s
       retries: 5
-      start_period: 30s
+      start_period: 60s
 
   worker:
     build:
@@ -41,8 +42,14 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.ui
+      args:
+        # Point this at the deployment's Keycloak to enable the Sign in button.
+        # Empty (the default) means no OIDC provider is published to browsers.
+        VITE_KEYCLOAK_URL: ${VITE_KEYCLOAK_URL:-}
+        VITE_KEYCLOAK_REALM: ${KEYCLOAK_REALM:-purawasi}
+        VITE_KEYCLOAK_CLIENT_ID: ${VITE_KEYCLOAK_CLIENT_ID:-purawasi-web}
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
     restart: unless-stopped
     depends_on:
       - api
