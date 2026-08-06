@@ -1,0 +1,3 @@
+# The pitch stack runs CPU-only. Keep the embedding runtime deterministic and
+# avoid pulling the multi-gigabyte CUDA distribution into the API image.
+torch==2.5.1+cpu
