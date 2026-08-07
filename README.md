@@ -6,8 +6,6 @@
 > understand procedures, gather documents, complete forms, and get personalized
 > step-by-step guidance — while giving institutions actionable process intelligence.
 
-See [`plan.md`](./plan.md) for the full product & engineering plan.
-
 <p align="center">
   <img src="ScreenShots/DekstopUi.jpeg" alt="Purawasi desktop chat UI" width="90%">
 </p>
