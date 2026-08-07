@@ -44,40 +44,40 @@ most of the wasted time, and it adds up to real working time lost every year.
 
 ## Features
 
-### 🗣️ Multilingual, voice-first chat
+### Multilingual, voice-first chat
 Sinhala, Tamil, and English throughout — chat, voice, and a whole-page translate
 toggle. Sinhala/Tamil STT runs on a fine-tuned Sinhala Whisper (GPU fp16 when
 available), correction is anchored with a gov-service term glossary and an LLM
 cleanup pass, and a confidence-aware safety contract gates low-quality candidates
 before they reach the citizen. TTS replies in a natural-speed, configurable voice.
 
-### 📋 Document & procedure guidance
+### Document & procedure guidance
 Ask in plain language and get a step-by-step, cited process map — required
 documents, the office to visit, and the next correct action — generated from
 official sources instead of guesswork.
 
-### ✅ Checklists & nested service tracks
+### Checklists & nested service tracks
 Document prerequisites expand into nested service tracks, and citizen checklists
 are grouped so related requirements (e.g. NIC → Birth Certificate → Marriage
 Certificate) surface together instead of as one flat list.
 
-### 🧭 My Services & Action Center
+### My Services & Action Center
 A grouped "My Services" surface replaces a flat action list, giving citizens one
 place to track every open task, required document, and scheduled visit across
 services.
 
-### 📅 Event & visit planning
+### Event & visit planning
 Citizens can schedule an office visit directly from a conversation ("Tomorrow",
 "In 3 days", "In 1 week"). The assistant advises *when* to visit based on real
 operating calendars and a working prior for demand, seeded from real service
 operations data.
 
-### ⏰ Reminders
+### Reminders
 Citizens are reminded about due tasks, missing documents, and upcoming visits,
 with an idempotent delivery outbox so reminders are never dropped or duplicated,
 plus a preference policy so citizens control what they hear from and when.
 
-### 🤖 Telegram bot
+### Telegram bot
 The full assistant — service search, checklist, nearby offices, reminders, and
 voice support — is available natively in Telegram, using the same orchestrator,
 sessions, and analytics pipeline as the web app.
@@ -89,23 +89,23 @@ sessions, and analytics pipeline as the web app.
 A WhatsApp Cloud API text journey is also included as a prototype channel on the
 same infrastructure.
 
-### 🧠 CAG (Cache-Augmented Generation)
+### CAG (Cache-Augmented Generation)
 Frequent, stable government-service questions are answered from a fast cached
 knowledge layer instead of a full retrieval round-trip, cut in ahead of the
 heavier RAG path for latency and cost.
 
-### 🎯 Personalized memory
+### Personalized memory
 With citizen consent, Purawasi remembers relevant context across conversations —
 so returning citizens don't have to re-explain their situation — with a
 relevance floor that falls back to web/community search rather than forcing an
 answer from stale or off-topic memory.
 
-### 🪪 For You: personalization & KYC
+### For You: personalization & KYC
 A personalized "For You" feed suggests relevant services and news based on the
 citizen's profile, unlocked through a lightweight KYC sign-in (with full
 Keycloak OIDC/PKCE for both web and mobile).
 
-### 📶 Low-network mode
+### Low-network mode
 Purawasi is built for Sri Lanka's real connectivity conditions: an auto-detecting
 low-bandwidth mode trims payloads and degrades gracefully so the assistant stays
 usable on a slow or unstable connection, on both mobile and desktop.
@@ -114,12 +114,12 @@ usable on a slow or unstable connection, on both mobile and desktop.
   <img src="ScreenShots/Mobile Ui.png" alt="Purawasi mobile UI: office listings, visit scheduling, checklist" width="35%">
 </p>
 
-### 💬 Feedback & service-quality system
+### Feedback & service-quality system
 Citizens can rate services and report visit outcomes; that signal feeds directly
 into the admin panel's Feedback Insights and Service Quality boards, and into the
 visit-timing model, so the system gets more accurate as more citizens use it.
 
-### 📊 Admin panel: live observability & MiroFish predictions
+### Admin panel: live observability & MiroFish predictions
 A full operations dashboard for institutions: live turn/latency/cost metrics,
 per-stage latency, route mix, cost-by-model breakdown, and recent errors —
 alongside **MiroFish-powered demand forecasting** for capacity planning, and
@@ -133,7 +133,7 @@ synthetic priors alone.
   <img src="ScreenShots/AdminPanel2.png" alt="Purawasi admin panel: MiroFish demand forecast and visit timing intelligence" width="90%">
 </p>
 
-### 🔐 Security & access control
+### Security & access control
 Signed session tokens (not header-trusted identity), Keycloak-authorized staff
 roles for admin/analytics, salted PBKDF2 admin passwords with throttled login,
 per-IP rate limiting on LLM/OCR endpoints, and citizen-ownership enforcement
