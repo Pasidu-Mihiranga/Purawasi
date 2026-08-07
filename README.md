@@ -8,7 +8,20 @@
 
 See [`plan.md`](./plan.md) for the full product & engineering plan.
 
-## Architecture at a glance
+<p align="center">
+  <img src="ScreenShots/DekstopUi.jpeg" alt="Purawasi desktop chat UI" width="90%">
+</p>
+
+## How it works
+
+A LangGraph state machine routes every citizen message through parallel specialist
+agents — understanding intent and language, retrieving from official sources,
+verifying dates and conflicts, planning dependencies, and monitoring for changes
+and reminders — before returning a cited, actionable plan.
+
+<p align="center">
+  <img src="ScreenShots/Simple architechture of how agents works.png" alt="Agent architecture: citizen goal in, LangGraph specialists, cited plan out" width="80%">
+</p>
 
 ```
 Citizen (Voice / Text · Si / Ta / En)
@@ -20,10 +33,118 @@ Citizen (Voice / Text · Si / Ta / En)
               ↳ Dual retrieval: Government KB (Gemini emb, Qdrant) + User Memory (e5-base) + Tavily
 ```
 
+## Why it exists
+
+We surveyed citizens and cross-checked against government-side sources before
+building anything. The pattern was consistent: a small number of people absorb
+most of the wasted time, and it adds up to real working time lost every year.
+
+<p align="center">
+  <img src="ScreenShots/Research done from people in sri lanka.png" alt="Citizen survey: hours lost to government services, per 1,000 people" width="49%">
+  <img src="ScreenShots/Research done from government side.png" alt="Citizen survey: hours lost to government services, raw sample" width="49%">
+</p>
+
+## Features
+
+### 🗣️ Multilingual, voice-first chat
+Sinhala, Tamil, and English throughout — chat, voice, and a whole-page translate
+toggle. Sinhala/Tamil STT runs on a fine-tuned Sinhala Whisper (GPU fp16 when
+available), correction is anchored with a gov-service term glossary and an LLM
+cleanup pass, and a confidence-aware safety contract gates low-quality candidates
+before they reach the citizen. TTS replies in a natural-speed, configurable voice.
+
+### 📋 Document & procedure guidance
+Ask in plain language and get a step-by-step, cited process map — required
+documents, the office to visit, and the next correct action — generated from
+official sources instead of guesswork.
+
+### ✅ Checklists & nested service tracks
+Document prerequisites expand into nested service tracks, and citizen checklists
+are grouped so related requirements (e.g. NIC → Birth Certificate → Marriage
+Certificate) surface together instead of as one flat list.
+
+### 🧭 My Services & Action Center
+A grouped "My Services" surface replaces a flat action list, giving citizens one
+place to track every open task, required document, and scheduled visit across
+services.
+
+### 📅 Event & visit planning
+Citizens can schedule an office visit directly from a conversation ("Tomorrow",
+"In 3 days", "In 1 week"). The assistant advises *when* to visit based on real
+operating calendars and a working prior for demand, seeded from real service
+operations data.
+
+### ⏰ Reminders
+Citizens are reminded about due tasks, missing documents, and upcoming visits,
+with an idempotent delivery outbox so reminders are never dropped or duplicated,
+plus a preference policy so citizens control what they hear from and when.
+
+### 🤖 Telegram bot
+The full assistant — service search, checklist, nearby offices, reminders, and
+voice support — is available natively in Telegram, using the same orchestrator,
+sessions, and analytics pipeline as the web app.
+
+<p align="center">
+  <img src="ScreenShots/TelegramBot.png" alt="Purawasi Telegram bot: language selection and main menu" width="30%">
+</p>
+
+A WhatsApp Cloud API text journey is also included as a prototype channel on the
+same infrastructure.
+
+### 🧠 CAG (Cache-Augmented Generation)
+Frequent, stable government-service questions are answered from a fast cached
+knowledge layer instead of a full retrieval round-trip, cut in ahead of the
+heavier RAG path for latency and cost.
+
+### 🎯 Personalized memory
+With citizen consent, Purawasi remembers relevant context across conversations —
+so returning citizens don't have to re-explain their situation — with a
+relevance floor that falls back to web/community search rather than forcing an
+answer from stale or off-topic memory.
+
+### 🪪 For You: personalization & KYC
+A personalized "For You" feed suggests relevant services and news based on the
+citizen's profile, unlocked through a lightweight KYC sign-in (with full
+Keycloak OIDC/PKCE for both web and mobile).
+
+### 📶 Low-network mode
+Purawasi is built for Sri Lanka's real connectivity conditions: an auto-detecting
+low-bandwidth mode trims payloads and degrades gracefully so the assistant stays
+usable on a slow or unstable connection, on both mobile and desktop.
+
+<p align="center">
+  <img src="ScreenShots/Mobile Ui.png" alt="Purawasi mobile UI: office listings, visit scheduling, checklist" width="35%">
+</p>
+
+### 💬 Feedback & service-quality system
+Citizens can rate services and report visit outcomes; that signal feeds directly
+into the admin panel's Feedback Insights and Service Quality boards, and into the
+visit-timing model, so the system gets more accurate as more citizens use it.
+
+### 📊 Admin panel: live observability & MiroFish predictions
+A full operations dashboard for institutions: live turn/latency/cost metrics,
+per-stage latency, route mix, cost-by-model breakdown, and recent errors —
+alongside **MiroFish-powered demand forecasting** for capacity planning, and
+visit-timing intelligence built from real citizen visit reports rather than
+synthetic priors alone.
+
+<p align="center">
+  <img src="ScreenShots/AdminPanel.png" alt="Purawasi admin panel: live observability, latency, cost, route mix" width="90%">
+</p>
+<p align="center">
+  <img src="ScreenShots/AdminPanel2.png" alt="Purawasi admin panel: MiroFish demand forecast and visit timing intelligence" width="90%">
+</p>
+
+### 🔐 Security & access control
+Signed session tokens (not header-trusted identity), Keycloak-authorized staff
+roles for admin/analytics, salted PBKDF2 admin passwords with throttled login,
+per-IP rate limiting on LLM/OCR endpoints, and citizen-ownership enforcement
+across every action.
+
 ## Tech stack
 
 FastAPI · LangGraph · Gemini 2.5 Flash · Llama 3.3 70B (Groq, OpenRouter failover) ·
-Qdrant · Supabase/PostgreSQL · Langfuse · Tavily · LiveKit + Whisper STT + edge-tts ·
+Qdrant · Supabase/PostgreSQL · Langfuse · Tavily · MiroFish · LiveKit + Whisper STT + edge-tts ·
 Tesseract OCR · Redis/Arq · Keycloak/OIDC · React + Vite + Tailwind (Neumorphic Soft UI) · React Native.
 
 ## Quick start (local)
