@@ -1,0 +1,82 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  # Run CI checks first
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy to VPS
+    needs: ci
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy to VPS via SSH
+        uses: appleboy/ssh-action@master
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          PROD_ENV: ${{ secrets.PROD_ENV_FILE }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: root
+          key: ${{ secrets.VPS_SSH_KEY }}
+          command_timeout: 20m
+          envs: GH_REPO,GH_TOKEN,PROD_ENV
+          script: |
+            set -e
+
+            # Fix git ownership check
+            git config --global --add safe.directory /opt/purawasi
+
+            # Ensure directory exists
+            mkdir -p /opt/purawasi
+            cd /opt/purawasi
+
+            # Pull latest code — nuke and re-clone if the repo is broken
+            if [ -d .git ] && git remote get-url origin >/dev/null 2>&1; then
+              git fetch origin
+              git reset --hard origin/$(git rev-parse --abbrev-ref HEAD)
+              git clean -fd
+            else
+              # Repo is missing or broken — re-clone using token auth
+              cd /
+              rm -rf /opt/purawasi
+              git clone "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" /opt/purawasi
+              cd /opt/purawasi
+              # Reset remote to non-token URL for future fetches
+              git remote set-url origin "https://github.com/${GH_REPO}.git"
+            fi
+
+            # Write production .env from secret
+            printf '%s\n' "$PROD_ENV" > .env
+
+            # Build and deploy
+            docker compose -f compose.prod.yml pull redis || true
+            docker compose -f compose.prod.yml build --no-cache
+            docker compose -f compose.prod.yml up -d --remove-orphans
+
+            # Wait for health check
+            echo "Waiting for API to become healthy..."
+            for i in $(seq 1 30); do
+              if docker compose -f compose.prod.yml exec -T api python -c \
+                "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health/ready').status==200 else 1)" 2>/dev/null; then
+                echo "✅ API is healthy!"
+                break
+              fi
+              echo "  Attempt $i/30 — waiting..."
+              sleep 10
+            done
+
+            # Restart Caddy to pick up any config changes
+            systemctl reload caddy || true
+
+            # Cleanup old images
+            docker image prune -f
