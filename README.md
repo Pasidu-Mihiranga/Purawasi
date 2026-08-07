@@ -256,10 +256,3 @@ scripts/    Ingestion / scraping / seeding scripts
 config/     models / params / services / faqs YAML
 docker/     Dockerfiles + docker-compose (local dev)
 ```
-
-## Documentation
-
-- [`TRANSFORMATION_PLAN.md`](./TRANSFORMATION_PLAN.md) — active, test-gated delivery roadmap and progress tracker
-- [`PROJECT_MEMORY.md`](./PROJECT_MEMORY.md) — durable architecture, constraints, and verified project baseline
-- [`plan.md`](./plan.md) — full plan (architecture, agents, phases)
-- [`SETUP_GUIDE.md`](./SETUP_GUIDE.md) — provisioning keys & services
