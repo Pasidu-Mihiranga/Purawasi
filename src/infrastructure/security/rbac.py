@@ -1,8 +1,9 @@
 """Role-based access control (plan §9).
 
 Roles: ``guest`` (anonymous session), ``citizen`` (claimed account),
-``officer`` and ``admin`` (institution side). Citizens may only touch their own
-data; officers/admins unlock analytics + enrichment approval.
+``analyst``, ``officer`` and ``admin`` (institution side). Citizens and analysts
+may only touch their own data; analysts can view aggregate analytics, while
+officers/admins unlock enrichment approval and scoped institutional access.
 """
 
 from __future__ import annotations
@@ -13,11 +14,18 @@ from enum import Enum
 class Role(str, Enum):
     GUEST = "guest"
     CITIZEN = "citizen"
+    ANALYST = "analyst"
     OFFICER = "officer"
     ADMIN = "admin"
 
 
-_RANK = {Role.GUEST: 0, Role.CITIZEN: 1, Role.OFFICER: 2, Role.ADMIN: 3}
+_RANK = {
+    Role.GUEST: 0,
+    Role.CITIZEN: 1,
+    Role.ANALYST: 2,
+    Role.OFFICER: 3,
+    Role.ADMIN: 4,
+}
 
 
 def role_at_least(role: Role | str, minimum: Role) -> bool:
@@ -37,4 +45,4 @@ def can_review_enrichment(role: Role | str) -> bool:
 
 
 def can_view_analytics(role: Role | str) -> bool:
-    return role_at_least(role, Role.OFFICER)
+    return role_at_least(role, Role.ANALYST)
